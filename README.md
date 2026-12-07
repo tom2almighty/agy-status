@@ -4,7 +4,7 @@
 
 ## 项目简介
 
-基于 Antigravity CLI 原生 `statusLine` 接口的单二进制状态栏工具，采用 Catppuccin Mocha 配色、Nerd Fonts 图标、时间速率指示线与缓存命中率进度条显示模型及思考强度、上下文窗口、Token 用量与 Gemini 5h/weekly 额度。
+基于 Antigravity CLI 原生 `statusLine` 接口的单二进制状态栏工具，采用 Catppuccin Mocha 配色、Nerd Fonts 图标、点阵分级进度条与时间速率指示线显示模型及思考强度、上下文窗口、Token 用量、缓存命中率与 Gemini 5h/weekly 额度。
 
 ## 开发环境配置
 

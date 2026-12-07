@@ -57,7 +57,7 @@ func TestRenderNerdAndASCII(t *testing.T) {
 		"\uf2db Gemini 4 Argon (medium) [plan]",
 		"\uf0e4 14.2% █░░░░░░░ 149k/1.0M",
 		"\uf0e7 ↑88.2k ↓61.1k \uf1c0 ━━━━ 88%",
-		"\U000f0674 5h ████▏██░ 94%(2h30m) 7d ████▏██░ 87%(3d12h)",
+		"\U000f0674 5h ████│██░ 94%(2h30m) 7d ████│██░ 87%(3d12h)",
 	} {
 		if !strings.Contains(gotNerd, want) {
 			t.Fatalf("nerd output missing %q: %q", want, gotNerd)
@@ -158,7 +158,7 @@ func TestRenderWidthTiersAndHideModelCutoffs(t *testing.T) {
 		"Gemini 4 Argon (medium)",
 		"CTX 25% [#....] 262k/1.0M",
 		"TOK 88k/61k cache 50%",
-		"Gemini 5h [#|##.] 80% 7d [|##..] 60%",
+		"Gemini 5h [#|##.] 80% 7d [#|#..] 60%",
 	} {
 		if !strings.Contains(gotMed, want) {
 			t.Fatalf("medium output missing %q: %q", want, gotMed)
@@ -285,90 +285,98 @@ func TestCacheHitRateAndVisual(t *testing.T) {
 }
 
 func TestQuotaPaceMarker(t *testing.T) {
-	// Fixed cell width invariant: stripped bar rune length is always strictly width.
+	// Zero background ANSI escapes anywhere in full Render output.
+	fullPayload := Payload{
+		Model:         &ModelInfo{ID: "Gemini 4 Argon", DisplayName: "Gemini 4 Argon", Effort: "high"},
+		ContextWindow: &ContextWindow{UsedPercentage: 42, TotalInputTokens: 1000, TotalOutputTokens: 500},
+		Quota: map[string]QuotaBucket{
+			"gemini-5h":     {RemainingFraction: floatPtr(0.40), ResetInSeconds: int64Ptr(4*3600 + 20*60)},
+			"gemini-weekly": {RemainingFraction: floatPtr(0.94), ResetInSeconds: int64Ptr(2*3600 + 30*60)},
+		},
+		TerminalWidth: 140,
+	}
+	if raw := Render(fullPayload, RenderOptions{}); strings.Contains(raw, "\x1b[48;") {
+		t.Fatalf("Render must not emit ANSI background escapes: %q", raw)
+	}
+
+	// Fixed cell width invariant.
 	for _, tc := range []struct {
 		rem      float64
 		width    int
 		resetSec int64
 		winSec   int64
 	}{
-		{96, 8, 6*86400 + 20*3600, window7dSeconds},
+		{98, 8, 4*3600 + 56*60, window5hSeconds},
+		{95, 8, 6*86400 + 15*3600, window7dSeconds},
+		{80, 8, 4*3600 + 56*60, window5hSeconds},
 		{94, 8, 2*3600 + 30*60, window5hSeconds},
 		{40, 8, 4*3600 + 20*60, window5hSeconds},
 		{100, 8, window7dSeconds, window7dSeconds},
 		{0, 8, 3600, window5hSeconds},
 		{95, 5, 6*86400 + 16*3600, window7dSeconds},
 	} {
-		bar := renderQuotaBar(tc.rem, tc.width, catppuccinMocha.Green, catppuccinMocha.GreenBg, tc.resetSec, tc.winSec, nerdStyle, catppuccinMocha)
+		bar := renderQuotaBar(tc.rem, tc.width, catppuccinMocha.Green, tc.resetSec, tc.winSec, nerdStyle, catppuccinMocha)
 		if gotLen := len([]rune(stripANSI(bar))); gotLen != tc.width {
 			t.Fatalf("bar rune length mismatch for rem=%.0f width=%d: got %d (%q)", tc.rem, tc.width, gotLen, stripANSI(bar))
 		}
 	}
 
-	// Fresh window (96% remaining, 6d20h left, wide 8 cells): ███████▕ with TrackEmptyBg + PaceOnEmpty.
-	fresh := renderQuotaBar(96, 8, catppuccinMocha.Green, catppuccinMocha.GreenBg, 6*86400+20*3600, window7dSeconds, nerdStyle, catppuccinMocha)
-	if stripANSI(fresh) != "███████▕" {
-		t.Fatalf("expected ███████▕ on fresh window, got %q", stripANSI(fresh))
+	// Fresh window (98% remaining, 4h56m left; 7d 95%, 6d15h left): hides marker, preserves sole ░.
+	fresh5h := renderQuotaBar(98, 8, catppuccinMocha.Green, 4*3600+56*60, window5hSeconds, nerdStyle, catppuccinMocha)
+	if stripANSI(fresh5h) != "███████░" {
+		t.Fatalf("expected ███████░ on fresh 5h window, got %q", stripANSI(fresh5h))
 	}
-	if !strings.Contains(fresh, catppuccinMocha.TrackEmptyBg+catppuccinMocha.PaceOnEmpty+"▕") {
-		t.Fatalf("expected TrackEmptyBg + PaceOnEmpty + ▕ on fresh window: %q", fresh)
-	}
-
-	// Halfway window (94% remaining, 2h30m left, wide 8 cells): ████▏██░ with GreenBg + PaceOnFill.
-	halfway := renderQuotaBar(94, 8, catppuccinMocha.Green, catppuccinMocha.GreenBg, 2*3600+30*60, window5hSeconds, nerdStyle, catppuccinMocha)
-	if stripANSI(halfway) != "████▏██░" {
-		t.Fatalf("expected ████▏██░ on halfway window, got %q", stripANSI(halfway))
-	}
-	if !strings.Contains(halfway, catppuccinMocha.GreenBg+catppuccinMocha.PaceOnFill+"▏") {
-		t.Fatalf("expected GreenBg + PaceOnFill + ▏ on halfway window: %q", halfway)
-	}
-	if !strings.Contains(halfway, catppuccinMocha.TrackEmptyBg+catppuccinMocha.TrackEmpty+"░") {
-		t.Fatalf("expected TrackEmptyBg + TrackEmpty + ░ on cell 7: %q", halfway)
+	fresh7d := renderQuotaBar(95, 8, catppuccinMocha.Green, 6*86400+15*3600, window7dSeconds, nerdStyle, catppuccinMocha)
+	if stripANSI(fresh7d) != "███████░" {
+		t.Fatalf("expected ███████░ on fresh 7d window, got %q", stripANSI(fresh7d))
 	}
 
-	// Medium 5-cell bar (95% remaining, 6d16h left): ████▕ with TrackEmptyBg + PaceOnEmpty.
-	med := renderQuotaBar(95, 5, catppuccinMocha.Green, catppuccinMocha.GreenBg, 6*86400+16*3600, window7dSeconds, nerdStyle, catppuccinMocha)
-	if stripANSI(med) != "████▕" {
-		t.Fatalf("expected ████▕ on medium 5-cell bar, got %q", stripANSI(med))
-	}
-	if !strings.Contains(med, catppuccinMocha.TrackEmptyBg+catppuccinMocha.PaceOnEmpty+"▕") {
-		t.Fatalf("expected TrackEmptyBg + PaceOnEmpty + ▕ on medium bar: %q", med)
+	// Fresh window with heavy drop (80% remaining, 4h56m left): ██████░│ shows both ░ and │.
+	freshDrop := renderQuotaBar(80, 8, catppuccinMocha.Green, 4*3600+56*60, window5hSeconds, nerdStyle, catppuccinMocha)
+	if stripANSI(freshDrop) != "██████░│" {
+		t.Fatalf("expected ██████░│ on fresh heavy drop, got %q", stripANSI(freshDrop))
 	}
 
-	// Fast burn (40% remaining, 4h20m left, wide 8 cells): ███░░░▕░ with TrackEmptyBg + PaceOnEmpty.
-	fast := renderQuotaBar(40, 8, catppuccinMocha.Yellow, catppuccinMocha.YellowBg, 4*3600+20*60, window5hSeconds, nerdStyle, catppuccinMocha)
-	if stripANSI(fast) != "███░░░▕░" {
-		t.Fatalf("expected ███░░░▕░ on fast burn, got %q", stripANSI(fast))
+	// Halfway (94% remaining, 2h30m left): ████│██░ with neutral PaceMarker.
+	halfway := renderQuotaBar(94, 8, catppuccinMocha.Green, 2*3600+30*60, window5hSeconds, nerdStyle, catppuccinMocha)
+	if stripANSI(halfway) != "████│██░" {
+		t.Fatalf("expected ████│██░ on halfway window, got %q", stripANSI(halfway))
 	}
-	if !strings.Contains(fast, catppuccinMocha.TrackEmptyBg+catppuccinMocha.PaceOnEmpty+"▕") {
-		t.Fatalf("expected TrackEmptyBg + PaceOnEmpty + ▕ on fast burn: %q", fast)
+	if !strings.Contains(halfway, catppuccinMocha.PaceMarker+"│") {
+		t.Fatalf("expected PaceMarker + │ on halfway window: %q", halfway)
 	}
 
-	// 100% untouched at window start -> full bar, no marker.
-	fullBar := renderQuotaBar(100, 8, catppuccinMocha.Green, catppuccinMocha.GreenBg, window7dSeconds, window7dSeconds, nerdStyle, catppuccinMocha)
+	// Fast burn (40% remaining, 4h20m left): ███░░░│░ with neutral PaceMarker.
+	fast := renderQuotaBar(40, 8, catppuccinMocha.Yellow, 4*3600+20*60, window5hSeconds, nerdStyle, catppuccinMocha)
+	if stripANSI(fast) != "███░░░│░" {
+		t.Fatalf("expected ███░░░│░ on fast burn, got %q", stripANSI(fast))
+	}
+	if !strings.Contains(fast, catppuccinMocha.PaceMarker+"│") {
+		t.Fatalf("expected PaceMarker + │ on fast burn: %q", fast)
+	}
+
+	// Untouched 100% at window start -> ████████.
+	fullBar := renderQuotaBar(100, 8, catppuccinMocha.Green, window7dSeconds, window7dSeconds, nerdStyle, catppuccinMocha)
 	if stripANSI(fullBar) != "████████" {
 		t.Fatalf("expected ████████ for 100%% bar, got %q", stripANSI(fullBar))
 	}
 
-	// 0% empty with 1h left of 5h -> all 8 empty cells with hairline marker.
-	emptyBar := renderQuotaBar(0, 8, catppuccinMocha.Red, catppuccinMocha.RedBg, 3600, window5hSeconds, nerdStyle, catppuccinMocha)
+	// 0% empty with 1h left of 5h -> ░│░░░░░░.
+	emptyBar := renderQuotaBar(0, 8, catppuccinMocha.Red, 3600, window5hSeconds, nerdStyle, catppuccinMocha)
 	if stripANSI(emptyBar) != "░│░░░░░░" {
 		t.Fatalf("expected ░│░░░░░░ for 0%% bar, got %q", stripANSI(emptyBar))
 	}
 
 	// Missing reset metadata -> omit pace marker.
-	noReset := renderQuotaBar(50, 8, catppuccinMocha.Yellow, catppuccinMocha.YellowBg, 0, window5hSeconds, nerdStyle, catppuccinMocha)
-	if strings.ContainsAny(stripANSI(noReset), "▏│▕") {
+	noReset := renderQuotaBar(50, 8, catppuccinMocha.Yellow, 0, window5hSeconds, nerdStyle, catppuccinMocha)
+	if strings.Contains(stripANSI(noReset), "│") {
 		t.Fatalf("expected no pace marker when resetSec is 0: %q", stripANSI(noReset))
 	}
 
-	// ASCII mode: | inside [...] with no background escape sequence.
-	asciiBar := renderQuotaBar(94, 8, ansi16Palette.Green, "", 2*3600+30*60, window5hSeconds, asciiStyle, ansi16Palette)
+	// ASCII mode: [####|##.].
+	asciiBar := renderQuotaBar(94, 8, ansi16Palette.Green, 2*3600+30*60, window5hSeconds, asciiStyle, ansi16Palette)
 	if stripANSI(asciiBar) != "[####|##.]" {
 		t.Fatalf("expected [####|##.] in ASCII mode, got %q", stripANSI(asciiBar))
-	}
-	if strings.Contains(asciiBar, "\x1b[48;") {
-		t.Fatalf("ASCII mode must not emit background escapes: %q", asciiBar)
 	}
 }
 

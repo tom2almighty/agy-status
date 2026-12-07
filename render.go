@@ -15,79 +15,65 @@ const (
 
 // Palette defines semantic color escape sequences for all status line elements.
 type Palette struct {
-	Reset        string
-	Separator    string
-	Muted        string
-	Subtext      string
-	Text         string
-	ModelIcon    string
-	ModelName    string
-	ModePlan     string
-	ModeAuto     string
-	ModeAccept   string
-	EffortLow    string
-	EffortMed    string
-	EffortHigh   string
-	EffortMax    string
-	ContextIcon  string
-	TokenIcon    string
-	TokenIn      string
-	TokenOut     string
-	CacheIcon    string
-	QuotaIcon    string
-	Green        string
-	GreenBg      string
-	Yellow       string
-	YellowBg     string
-	Peach        string
-	Red          string
-	RedBg        string
-	TrackEmpty   string
-	TrackEmptyBg string
-	PaceOnFill   string
-	PaceOnEmpty  string
+	Reset       string
+	Separator   string
+	Muted       string
+	Subtext     string
+	Text        string
+	ModelIcon   string
+	ModelName   string
+	ModePlan    string
+	ModeAuto    string
+	ModeAccept  string
+	EffortLow   string
+	EffortMed   string
+	EffortHigh  string
+	EffortMax   string
+	ContextIcon string
+	TokenIcon   string
+	TokenIn     string
+	TokenOut    string
+	CacheIcon   string
+	QuotaIcon   string
+	Green       string
+	Yellow      string
+	Peach       string
+	Red         string
+	TrackEmpty  string
+	PaceMarker  string
 }
 
 func rgb(r, g, b int) string {
 	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm", r, g, b)
 }
 
-func bgRGB(r, g, b int) string {
-	return fmt.Sprintf("\x1b[48;2;%d;%d;%dm", r, g, b)
-}
-
 var catppuccinMocha = Palette{
-	Reset:        "\x1b[0m",
-	Separator:    rgb(88, 91, 112),     // Surface2 #585b70
-	TrackEmpty:   rgb(88, 91, 112),     // Surface2 #585b70
-	TrackEmptyBg: bgRGB(49, 50, 68),    // Surface0 #313244
-	Muted:        rgb(108, 112, 134),   // Overlay0 #6c7086
-	Subtext:      rgb(166, 173, 200),   // Subtext0 #a6adc8
-	Text:         rgb(205, 214, 244),   // Text #cdd6f4
-	ModelIcon:    rgb(203, 166, 247),   // Mauve #cba6f7
-	ModelName:    rgb(180, 190, 254),   // Lavender #b4befe
-	ModePlan:     rgb(137, 180, 250),   // Blue #89b4fa
-	ModeAuto:     rgb(148, 226, 213),   // Teal #94e2d5
-	ModeAccept:   rgb(250, 179, 135),   // Peach #fab387
-	EffortLow:    rgb(148, 226, 213),   // Teal #94e2d5
-	EffortMed:    rgb(137, 220, 235),   // Sky #89dceb
-	EffortHigh:   rgb(250, 179, 135),   // Peach #fab387
-	EffortMax:    rgb(245, 194, 231),   // Pink #f5c2e7
-	ContextIcon:  rgb(137, 180, 250),   // Blue #89b4fa
-	TokenIcon:    rgb(249, 226, 175),   // Yellow #f9e2af
-	TokenIn:      rgb(137, 220, 235),   // Sky #89dceb
-	TokenOut:     rgb(250, 179, 135),   // Peach #fab387
-	CacheIcon:    rgb(148, 226, 213),   // Teal #94e2d5
-	QuotaIcon:    rgb(242, 205, 205),   // Flamingo #f2cdcd
-	Green:        rgb(166, 227, 161),   // Green #a6e3a1
-	GreenBg:      bgRGB(166, 227, 161), // Green #a6e3a1
-	Yellow:       rgb(249, 226, 175),   // Yellow #f9e2af
-	YellowBg:     bgRGB(249, 226, 175), // Yellow #f9e2af
-	Peach:        rgb(250, 179, 135),   // Peach #fab387
-	Red:          rgb(243, 139, 168),   // Red #f38ba8
-	RedBg:        bgRGB(243, 139, 168), // Red #f38ba8
-	PaceOnFill:   rgb(30, 30, 46),      // Base #1e1e2e
-	PaceOnEmpty:  rgb(205, 214, 244),   // Text #cdd6f4
+	Reset:       "\x1b[0m",
+	Separator:   rgb(88, 91, 112),   // Surface2 #585b70
+	TrackEmpty:  rgb(88, 91, 112),   // Surface2 #585b70
+	Muted:       rgb(108, 112, 134), // Overlay0 #6c7086
+	Subtext:     rgb(166, 173, 200), // Subtext0 #a6adc8
+	Text:        rgb(205, 214, 244), // Text #cdd6f4
+	ModelIcon:   rgb(203, 166, 247), // Mauve #cba6f7
+	ModelName:   rgb(180, 190, 254), // Lavender #b4befe
+	ModePlan:    rgb(137, 180, 250), // Blue #89b4fa
+	ModeAuto:    rgb(148, 226, 213), // Teal #94e2d5
+	ModeAccept:  rgb(250, 179, 135), // Peach #fab387
+	EffortLow:   rgb(148, 226, 213), // Teal #94e2d5
+	EffortMed:   rgb(137, 220, 235), // Sky #89dceb
+	EffortHigh:  rgb(250, 179, 135), // Peach #fab387
+	EffortMax:   rgb(245, 194, 231), // Pink #f5c2e7
+	ContextIcon: rgb(137, 180, 250), // Blue #89b4fa
+	TokenIcon:   rgb(249, 226, 175), // Yellow #f9e2af
+	TokenIn:     rgb(137, 220, 235), // Sky #89dceb
+	TokenOut:    rgb(250, 179, 135), // Peach #fab387
+	CacheIcon:   rgb(148, 226, 213), // Teal #94e2d5
+	QuotaIcon:   rgb(242, 205, 205), // Flamingo #f2cdcd
+	Green:       rgb(166, 227, 161), // Green #a6e3a1
+	Yellow:      rgb(249, 226, 175), // Yellow #f9e2af
+	Peach:       rgb(250, 179, 135), // Peach #fab387
+	Red:         rgb(243, 139, 168), // Red #f38ba8
+	PaceMarker:  rgb(205, 214, 244), // Text #cdd6f4
 }
 
 var ansi16Palette = Palette{
@@ -116,8 +102,7 @@ var ansi16Palette = Palette{
 	Yellow:      "\x1b[33m",
 	Peach:       "\x1b[93m",
 	Red:         "\x1b[31m",
-	PaceOnFill:  "\x1b[97m",
-	PaceOnEmpty: "\x1b[97m",
+	PaceMarker:  "\x1b[97m",
 }
 
 // Style centralizes all icons, progress bar characters, and cache meter glyphs.
@@ -134,9 +119,7 @@ type Style struct {
 	BarEmpty         string
 	BarLeft          string
 	BarRight         string
-	PaceLeft         string
-	PaceMid          string
-	PaceRight        string
+	PaceMarker       string
 	CacheBarFilled   string
 	CacheBarEmpty    string
 	CacheMeterGlyphs []string
@@ -156,9 +139,7 @@ var nerdStyle = Style{
 	BarEmpty:         "░",
 	BarLeft:          "",
 	BarRight:         "",
-	PaceLeft:         "▏",
-	PaceMid:          "│",
-	PaceRight:        "▕",
+	PaceMarker:       "│",
 	CacheBarFilled:   "━",
 	CacheBarEmpty:    "─",
 	CacheMeterGlyphs: []string{"▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"},
@@ -178,9 +159,7 @@ var asciiStyle = Style{
 	BarEmpty:        ".",
 	BarLeft:         "[",
 	BarRight:        "]",
-	PaceLeft:        "|",
-	PaceMid:         "|",
-	PaceRight:       "|",
+	PaceMarker:      "|",
 	CacheBarFilled:  "#",
 	CacheBarEmpty:   ".",
 	Separator:       " | ",
@@ -508,8 +487,7 @@ func formatQuotaPart(label string, b QuotaBucket, windowSec int64, tier widthTie
 		if tier == tierWide {
 			barWidth = 8
 		}
-		fillBg := quotaBgColor(pct, pal)
-		bar := renderQuotaBar(pct, barWidth, color, fillBg, resetSec, windowSec, st, pal)
+		bar := renderQuotaBar(pct, barWidth, color, resetSec, windowSec, st, pal)
 		part := fmt.Sprintf("%s%s%s %s %s%.0f%%%s", pal.Subtext, label, pal.Reset, bar, color, pct, pal.Reset)
 		if tier == tierWide && resetSec > 0 {
 			if cd := formatCountdown(resetSec); cd != "" {
@@ -586,8 +564,8 @@ func renderTrackBar(pct float64, width int, color, left, right, filledChar, empt
 	return b.String()
 }
 
-// renderQuotaBar draws a fixed-width colored progress bar with a sub-cell hairline time-pace marker.
-func renderQuotaBar(remPct float64, width int, color, fillBg string, resetSec, windowSec int64, st Style, pal Palette) string {
+// renderQuotaBar draws a transparent-background dot-matrix bar with a centered neutral vertical reset marker.
+func renderQuotaBar(remPct float64, width int, color string, resetSec, windowSec int64, st Style, pal Palette) string {
 	if width <= 0 {
 		return ""
 	}
@@ -608,22 +586,11 @@ func renderQuotaBar(remPct float64, width int, color, fillBg string, resetSec, w
 
 	showPace := false
 	paceIdx := 0
-	paceGlyph := st.PaceMid
 	if resetSec > 0 && windowSec > 0 && resetSec <= windowSec {
 		timeLeftFrac := clampFloat(float64(resetSec)/float64(windowSec), 0, 1)
-		if !(remPct >= 99.5 && timeLeftFrac >= 0.97) {
+		if !(timeLeftFrac >= 0.93 && remPct >= 90) {
 			showPace = true
-			pos := timeLeftFrac * float64(width)
-			paceIdx = min(max(int(math.Floor(pos)), 0), width-1)
-			sub := clampFloat(pos-float64(paceIdx), 0, 1)
-			switch {
-			case sub < 1.0/3.0:
-				paceGlyph = st.PaceLeft
-			case sub <= 2.0/3.0:
-				paceGlyph = st.PaceMid
-			default:
-				paceGlyph = st.PaceRight
-			}
+			paceIdx = min(max(int(math.Round(timeLeftFrac*float64(width-1))), 0), width-1)
 		}
 	}
 
@@ -638,17 +605,13 @@ func renderQuotaBar(remPct float64, width int, color, fillBg string, resetSec, w
 	for i := range width {
 		var cellStyle, cellChar string
 		if showPace && i == paceIdx {
-			if i < filled {
-				cellStyle = fillBg + pal.PaceOnFill
-			} else {
-				cellStyle = pal.TrackEmptyBg + pal.PaceOnEmpty
-			}
-			cellChar = paceGlyph
+			cellStyle = pal.PaceMarker
+			cellChar = st.PaceMarker
 		} else if i < filled {
 			cellStyle = color
 			cellChar = st.BarFilled
 		} else {
-			cellStyle = pal.TrackEmptyBg + pal.TrackEmpty
+			cellStyle = pal.TrackEmpty
 			cellChar = st.BarEmpty
 		}
 		if cellStyle != prevStyle {
@@ -874,17 +837,6 @@ func quotaColor(pct float64, pal Palette) string {
 		return pal.Yellow
 	default:
 		return pal.Green
-	}
-}
-
-func quotaBgColor(pct float64, pal Palette) string {
-	switch {
-	case pct <= 20:
-		return pal.RedBg
-	case pct <= 50:
-		return pal.YellowBg
-	default:
-		return pal.GreenBg
 	}
 }
 
