@@ -49,15 +49,23 @@ func TestRenderNerdAndASCII(t *testing.T) {
 			},
 		},
 		CycleMode:     "plan",
-		TerminalWidth: 140,
+		TerminalWidth: 136,
 	}
 
-	gotNerd := stripANSI(Render(base, RenderOptions{Now: now}))
+	rawNerd := Render(base, RenderOptions{Now: now})
+	if !strings.Contains(rawNerd, catppuccinMocha.Green+strings.Repeat("▊", 4)+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+"░") {
+		t.Fatalf("expected 4 green + 1 gray blocks for 5h: %q", rawNerd)
+	}
+	if !strings.Contains(rawNerd, catppuccinMocha.Green+strings.Repeat("▊", 6)+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+"░") {
+		t.Fatalf("expected 6 green + 1 gray blocks for 7d: %q", rawNerd)
+	}
+
+	gotNerd := stripANSI(rawNerd)
 	for _, want := range []string{
 		"\uf2db Gemini 4 Argon (medium) [plan]",
 		"\uf0e4 14.2% █░░░░░░░ 149k/1.0M",
 		"\uf0e7 ↑88.2k ↓61.1k \uf1c0 ━━━━ 88%",
-		"\U000f0674 5h ████│██░ 94%(2h30m) 7d ████│██░ 87%(3d12h)",
+		"\U000f0674 5h ▊▊▊▊░ 94%(2h30m) 7d ▊▊▊▊▊▊░ 87%(3d12h)",
 	} {
 		if !strings.Contains(gotNerd, want) {
 			t.Fatalf("nerd output missing %q: %q", want, gotNerd)
@@ -69,7 +77,7 @@ func TestRenderNerdAndASCII(t *testing.T) {
 		"Gemini 4 Argon (medium) [plan]",
 		"CTX 14.2% [#.......] 149k/1.0M",
 		"TOK in:88.2k out:61.1k cache [####] 88%",
-		"Gemini 5h [####|##.] 94%(2h30m) 7d [####|##.] 87%(3d12h)",
+		"Gemini 5h [####.] 94%(2h30m) 7d [######.] 87%(3d12h)",
 	} {
 		if !strings.Contains(gotASCII, want) {
 			t.Fatalf("ascii output missing %q: %q", want, gotASCII)
@@ -158,7 +166,7 @@ func TestRenderWidthTiersAndHideModelCutoffs(t *testing.T) {
 		"Gemini 4 Argon (medium)",
 		"CTX 25% [#....] 262k/1.0M",
 		"TOK 88k/61k cache 50%",
-		"Gemini 5h [#|##.] 80% 7d [#|#..] 60%",
+		"Gemini 5h [####.] 80% 7d [####...] 60%",
 	} {
 		if !strings.Contains(gotMed, want) {
 			t.Fatalf("medium output missing %q: %q", want, gotMed)
@@ -182,15 +190,15 @@ func TestRenderWidthTiersAndHideModelCutoffs(t *testing.T) {
 		}
 	}
 
-	// When HideModel is true, width=104 qualifies for wide layout (cutoff 102).
+	// When HideModel is true, width=100 qualifies for wide layout (cutoff 98).
 	noModel := base
-	noModel.TerminalWidth = 104
+	noModel.TerminalWidth = 100
 	gotNoModelWide := stripANSI(Render(noModel, RenderOptions{HideModel: true, ASCII: true, Now: now}))
 	if strings.Contains(gotNoModelWide, "Gemini 4 Argon") {
 		t.Fatalf("HideModel should omit model name: %q", gotNoModelWide)
 	}
 	if !strings.Contains(gotNoModelWide, "CTX 25.0% [##......]") {
-		t.Fatalf("expected wide layout at width 104 with HideModel: %q", gotNoModelWide)
+		t.Fatalf("expected wide layout at width 100 with HideModel: %q", gotNoModelWide)
 	}
 }
 
@@ -208,7 +216,7 @@ func TestCacheHitRateAndVisual(t *testing.T) {
 			UsedPercentage: 10,
 			CurrentUsage:   &CurrentUsage{InputTokens: 2500, CacheReadInputTokens: 7500},
 		},
-		TerminalWidth: 140,
+		TerminalWidth: 136,
 	}
 	wideNerd := Render(pWide, RenderOptions{})
 	if !strings.Contains(wideNerd, catppuccinMocha.Green+"━━━") {
@@ -263,7 +271,7 @@ func TestCacheHitRateAndVisual(t *testing.T) {
 			UsedPercentage: 10,
 			CurrentUsage:   &CurrentUsage{InputTokens: 9000, CacheReadInputTokens: 1000},
 		},
-		TerminalWidth: 140,
+		TerminalWidth: 136,
 	}
 	rawLowASCII := Render(pLow, RenderOptions{ASCII: true})
 	if !strings.Contains(rawLowASCII, ansi16Palette.Red+"10%") {
@@ -284,7 +292,7 @@ func TestCacheHitRateAndVisual(t *testing.T) {
 	}
 }
 
-func TestQuotaPaceMarker(t *testing.T) {
+func TestSegmentedQuotaBar(t *testing.T) {
 	// Zero background ANSI escapes anywhere in full Render output.
 	fullPayload := Payload{
 		Model:         &ModelInfo{ID: "Gemini 4 Argon", DisplayName: "Gemini 4 Argon", Effort: "high"},
@@ -293,90 +301,56 @@ func TestQuotaPaceMarker(t *testing.T) {
 			"gemini-5h":     {RemainingFraction: floatPtr(0.40), ResetInSeconds: int64Ptr(4*3600 + 20*60)},
 			"gemini-weekly": {RemainingFraction: floatPtr(0.94), ResetInSeconds: int64Ptr(2*3600 + 30*60)},
 		},
-		TerminalWidth: 140,
+		TerminalWidth: 136,
 	}
 	if raw := Render(fullPayload, RenderOptions{}); strings.Contains(raw, "\x1b[48;") {
 		t.Fatalf("Render must not emit ANSI background escapes: %q", raw)
 	}
 
-	// Fixed cell width invariant.
-	for _, tc := range []struct {
-		rem      float64
-		width    int
-		resetSec int64
-		winSec   int64
-	}{
-		{98, 8, 4*3600 + 56*60, window5hSeconds},
-		{95, 8, 6*86400 + 15*3600, window7dSeconds},
-		{80, 8, 4*3600 + 56*60, window5hSeconds},
-		{94, 8, 2*3600 + 30*60, window5hSeconds},
-		{40, 8, 4*3600 + 20*60, window5hSeconds},
-		{100, 8, window7dSeconds, window7dSeconds},
-		{0, 8, 3600, window5hSeconds},
-		{95, 5, 6*86400 + 16*3600, window7dSeconds},
-	} {
-		bar := renderQuotaBar(tc.rem, tc.width, catppuccinMocha.Green, tc.resetSec, tc.winSec, nerdStyle, catppuccinMocha)
-		if gotLen := len([]rune(stripANSI(bar))); gotLen != tc.width {
-			t.Fatalf("bar rune length mismatch for rem=%.0f width=%d: got %d (%q)", tc.rem, tc.width, gotLen, stripANSI(bar))
-		}
+	// 5h (5 blocks): 100%, 98%, 40%, 0%
+	q5h100 := renderQuotaBar(100, 5, catppuccinMocha.Green, nerdStyle, catppuccinMocha)
+	if q5h100 != catppuccinMocha.Green+strings.Repeat("▊", 5)+catppuccinMocha.Reset {
+		t.Fatalf("unexpected 5h 100%% bar: %q", q5h100)
+	}
+	q5h98 := renderQuotaBar(98, 5, catppuccinMocha.Green, nerdStyle, catppuccinMocha)
+	if q5h98 != catppuccinMocha.Green+strings.Repeat("▊", 4)+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+"░"+catppuccinMocha.Reset {
+		t.Fatalf("unexpected 5h 98%% bar: %q", q5h98)
+	}
+	q5h40 := renderQuotaBar(40, 5, catppuccinMocha.Yellow, nerdStyle, catppuccinMocha)
+	if q5h40 != catppuccinMocha.Yellow+strings.Repeat("▊", 2)+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+strings.Repeat("░", 3)+catppuccinMocha.Reset {
+		t.Fatalf("unexpected 5h 40%% bar: %q", q5h40)
+	}
+	q5h0 := renderQuotaBar(0, 5, catppuccinMocha.Red, nerdStyle, catppuccinMocha)
+	if q5h0 != catppuccinMocha.TrackEmpty+strings.Repeat("░", 5)+catppuccinMocha.Reset {
+		t.Fatalf("unexpected 5h 0%% bar: %q", q5h0)
 	}
 
-	// Fresh window (98% remaining, 4h56m left; 7d 95%, 6d15h left): hides marker, preserves sole ░.
-	fresh5h := renderQuotaBar(98, 8, catppuccinMocha.Green, 4*3600+56*60, window5hSeconds, nerdStyle, catppuccinMocha)
-	if stripANSI(fresh5h) != "███████░" {
-		t.Fatalf("expected ███████░ on fresh 5h window, got %q", stripANSI(fresh5h))
+	// 7d (7 blocks): 100%, 97%, 12%, 0%
+	q7d100 := renderQuotaBar(100, 7, catppuccinMocha.Green, nerdStyle, catppuccinMocha)
+	if q7d100 != catppuccinMocha.Green+strings.Repeat("▊", 7)+catppuccinMocha.Reset {
+		t.Fatalf("unexpected 7d 100%% bar: %q", q7d100)
 	}
-	fresh7d := renderQuotaBar(95, 8, catppuccinMocha.Green, 6*86400+15*3600, window7dSeconds, nerdStyle, catppuccinMocha)
-	if stripANSI(fresh7d) != "███████░" {
-		t.Fatalf("expected ███████░ on fresh 7d window, got %q", stripANSI(fresh7d))
+	q7d97 := renderQuotaBar(97, 7, catppuccinMocha.Green, nerdStyle, catppuccinMocha)
+	if q7d97 != catppuccinMocha.Green+strings.Repeat("▊", 6)+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+"░"+catppuccinMocha.Reset {
+		t.Fatalf("unexpected 7d 97%% bar: %q", q7d97)
 	}
-
-	// Fresh window with heavy drop (80% remaining, 4h56m left): ██████░│ shows both ░ and │.
-	freshDrop := renderQuotaBar(80, 8, catppuccinMocha.Green, 4*3600+56*60, window5hSeconds, nerdStyle, catppuccinMocha)
-	if stripANSI(freshDrop) != "██████░│" {
-		t.Fatalf("expected ██████░│ on fresh heavy drop, got %q", stripANSI(freshDrop))
+	q7d12 := renderQuotaBar(12, 7, catppuccinMocha.Red, nerdStyle, catppuccinMocha)
+	if q7d12 != catppuccinMocha.Red+"▊"+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+strings.Repeat("░", 6)+catppuccinMocha.Reset {
+		t.Fatalf("unexpected 7d 12%% bar: %q", q7d12)
 	}
-
-	// Halfway (94% remaining, 2h30m left): ████│██░ with neutral PaceMarker.
-	halfway := renderQuotaBar(94, 8, catppuccinMocha.Green, 2*3600+30*60, window5hSeconds, nerdStyle, catppuccinMocha)
-	if stripANSI(halfway) != "████│██░" {
-		t.Fatalf("expected ████│██░ on halfway window, got %q", stripANSI(halfway))
-	}
-	if !strings.Contains(halfway, catppuccinMocha.PaceMarker+"│") {
-		t.Fatalf("expected PaceMarker + │ on halfway window: %q", halfway)
+	q7d0 := renderQuotaBar(0, 7, catppuccinMocha.Red, nerdStyle, catppuccinMocha)
+	if q7d0 != catppuccinMocha.TrackEmpty+strings.Repeat("░", 7)+catppuccinMocha.Reset {
+		t.Fatalf("unexpected 7d 0%% bar: %q", q7d0)
 	}
 
-	// Fast burn (40% remaining, 4h20m left): ███░░░│░ with neutral PaceMarker.
-	fast := renderQuotaBar(40, 8, catppuccinMocha.Yellow, 4*3600+20*60, window5hSeconds, nerdStyle, catppuccinMocha)
-	if stripANSI(fast) != "███░░░│░" {
-		t.Fatalf("expected ███░░░│░ on fast burn, got %q", stripANSI(fast))
+	// ASCII mode: [##...] (5h 40%) and [#......] (7d 12%).
+	a5h := stripANSI(renderQuotaBar(40, 5, ansi16Palette.Yellow, asciiStyle, ansi16Palette))
+	if a5h != "[##...]" {
+		t.Fatalf("expected [##...] for ASCII 5h 40%%, got %q", a5h)
 	}
-	if !strings.Contains(fast, catppuccinMocha.PaceMarker+"│") {
-		t.Fatalf("expected PaceMarker + │ on fast burn: %q", fast)
-	}
-
-	// Untouched 100% at window start -> ████████.
-	fullBar := renderQuotaBar(100, 8, catppuccinMocha.Green, window7dSeconds, window7dSeconds, nerdStyle, catppuccinMocha)
-	if stripANSI(fullBar) != "████████" {
-		t.Fatalf("expected ████████ for 100%% bar, got %q", stripANSI(fullBar))
-	}
-
-	// 0% empty with 1h left of 5h -> ░│░░░░░░.
-	emptyBar := renderQuotaBar(0, 8, catppuccinMocha.Red, 3600, window5hSeconds, nerdStyle, catppuccinMocha)
-	if stripANSI(emptyBar) != "░│░░░░░░" {
-		t.Fatalf("expected ░│░░░░░░ for 0%% bar, got %q", stripANSI(emptyBar))
-	}
-
-	// Missing reset metadata -> omit pace marker.
-	noReset := renderQuotaBar(50, 8, catppuccinMocha.Yellow, 0, window5hSeconds, nerdStyle, catppuccinMocha)
-	if strings.Contains(stripANSI(noReset), "│") {
-		t.Fatalf("expected no pace marker when resetSec is 0: %q", stripANSI(noReset))
-	}
-
-	// ASCII mode: [####|##.].
-	asciiBar := renderQuotaBar(94, 8, ansi16Palette.Green, 2*3600+30*60, window5hSeconds, asciiStyle, ansi16Palette)
-	if stripANSI(asciiBar) != "[####|##.]" {
-		t.Fatalf("expected [####|##.] in ASCII mode, got %q", stripANSI(asciiBar))
+	a7d := stripANSI(renderQuotaBar(12, 7, ansi16Palette.Red, asciiStyle, ansi16Palette))
+	if a7d != "[#......]" {
+		t.Fatalf("expected [#......] for ASCII 7d 12%%, got %q", a7d)
 	}
 }
 
@@ -407,17 +381,17 @@ func TestContextAndQuotaColors(t *testing.T) {
 			"gemini-5h":     {RemainingFraction: floatPtr(0.40)},
 			"gemini-weekly": {RemainingFraction: floatPtr(0.10)},
 		},
-		TerminalWidth: 140,
+		TerminalWidth: 136,
 	}
 
 	nerdRendered := Render(p, RenderOptions{Now: time.Now()})
 	if !strings.Contains(nerdRendered, catppuccinMocha.Red+"███████"+catppuccinMocha.Reset) {
 		t.Fatalf("expected catppuccin red context bar: %q", nerdRendered)
 	}
-	if !strings.Contains(nerdRendered, catppuccinMocha.Yellow+"███"+catppuccinMocha.Reset) {
+	if !strings.Contains(nerdRendered, catppuccinMocha.Yellow+"▊▊"+catppuccinMocha.Reset) {
 		t.Fatalf("expected catppuccin yellow 5h quota bar: %q", nerdRendered)
 	}
-	if !strings.Contains(nerdRendered, catppuccinMocha.Red+"█"+catppuccinMocha.Reset) {
+	if !strings.Contains(nerdRendered, catppuccinMocha.Red+"▊"+catppuccinMocha.Reset) {
 		t.Fatalf("expected catppuccin red 7d quota bar: %q", nerdRendered)
 	}
 
@@ -425,7 +399,7 @@ func TestContextAndQuotaColors(t *testing.T) {
 	if !strings.Contains(asciiRendered, ansi16Palette.Red+"#######"+ansi16Palette.Reset) {
 		t.Fatalf("expected ansi16 red context bar: %q", asciiRendered)
 	}
-	if !strings.Contains(asciiRendered, ansi16Palette.Yellow+"###"+ansi16Palette.Reset) {
+	if !strings.Contains(asciiRendered, ansi16Palette.Yellow+"##"+ansi16Palette.Reset) {
 		t.Fatalf("expected ansi16 yellow 5h quota bar: %q", asciiRendered)
 	}
 	if !strings.Contains(asciiRendered, ansi16Palette.Red+"#"+ansi16Palette.Reset) {
@@ -605,5 +579,151 @@ func TestInstallAndUninstall(t *testing.T) {
 	}
 	if cfgAfter["colorScheme"] != "dark" || cfgAfter["verbosity"] != "medium" {
 		t.Fatalf("unrelated settings lost on uninstall: %+v", cfgAfter)
+	}
+}
+
+func TestSessionCacheAccumulation(t *testing.T) {
+	cacheDir := filepath.Join(t.TempDir(), "cache")
+
+	// Empty conversation_id and session_id falls back to single-turn rate without creating files.
+	anonPayload := Payload{
+		ContextWindow: &ContextWindow{
+			TotalInputTokens:  10000,
+			TotalOutputTokens: 500,
+			CurrentUsage: &CurrentUsage{
+				InputTokens:          2500,
+				CacheReadInputTokens: 7500,
+			},
+		},
+	}
+	if pct, ok := ResolveSessionCache(cacheDir, anonPayload); !ok || math.Abs(pct-75.0) > 0.01 {
+		t.Fatalf("expected anonymous fallback 75%%, got %.2f ok=%v", pct, ok)
+	}
+	if _, err := os.Stat(cacheDir); !os.IsNotExist(err) {
+		t.Fatalf("expected no cache files for empty conversation/session id, err=%v", err)
+	}
+
+	// Turn 1: in=2000, read=0 -> 0%.
+	turn1 := Payload{
+		ConversationID: "conv-1",
+		ContextWindow: &ContextWindow{
+			TotalInputTokens:  2000,
+			TotalOutputTokens: 200,
+			CurrentUsage: &CurrentUsage{
+				InputTokens:          2000,
+				CacheReadInputTokens: 0,
+			},
+		},
+	}
+	if pct, ok := ResolveSessionCache(cacheDir, turn1); !ok || math.Abs(pct-0.0) > 0.01 {
+		t.Fatalf("turn 1 expected 0%%, got %.2f ok=%v", pct, ok)
+	}
+
+	// Duplicate 300ms refresh with identical payload: must not double-count.
+	if pct, ok := ResolveSessionCache(cacheDir, turn1); !ok || math.Abs(pct-0.0) > 0.01 {
+		t.Fatalf("duplicate refresh expected 0%%, got %.2f ok=%v", pct, ok)
+	}
+
+	// Streaming tick increases TotalOutputTokens while CurrentUsage stays identical: must not accumulate.
+	streamTick := Payload{
+		ConversationID: "conv-1",
+		ContextWindow: &ContextWindow{
+			TotalInputTokens:  2000,
+			TotalOutputTokens: 450,
+			CurrentUsage: &CurrentUsage{
+				InputTokens:          2000,
+				CacheReadInputTokens: 0,
+			},
+		},
+	}
+	if pct, ok := ResolveSessionCache(cacheDir, streamTick); !ok || math.Abs(pct-0.0) > 0.01 {
+		t.Fatalf("streaming tick expected 0%%, got %.2f ok=%v", pct, ok)
+	}
+
+	// Turn 2: total_input grows, cu={in:1000, read:7000} -> cumulative 7000/(2000+8000) = 70%.
+	turn2 := Payload{
+		ConversationID: "conv-1",
+		ContextWindow: &ContextWindow{
+			TotalInputTokens:  10000,
+			TotalOutputTokens: 800,
+			CurrentUsage: &CurrentUsage{
+				InputTokens:          1000,
+				CacheReadInputTokens: 7000,
+			},
+		},
+	}
+	if pct, ok := ResolveSessionCache(cacheDir, turn2); !ok || math.Abs(pct-70.0) > 0.01 {
+		t.Fatalf("turn 2 expected cumulative 70%%, got %.2f ok=%v", pct, ok)
+	}
+
+	// Duplicate 300ms refresh of Turn 2: remains 70%.
+	if pct, ok := ResolveSessionCache(cacheDir, turn2); !ok || math.Abs(pct-70.0) > 0.01 {
+		t.Fatalf("duplicate turn 2 expected 70%%, got %.2f ok=%v", pct, ok)
+	}
+
+	// CurrentUsage == nil tick for conv-1 with non-decreasing totals: preserves 70%.
+	nilTick := Payload{
+		ConversationID: "conv-1",
+		ContextWindow: &ContextWindow{
+			TotalInputTokens:  10000,
+			TotalOutputTokens: 800,
+		},
+	}
+	if pct, ok := ResolveSessionCache(cacheDir, nilTick); !ok || math.Abs(pct-70.0) > 0.01 {
+		t.Fatalf("nil CurrentUsage tick expected preserved 70%%, got %.2f ok=%v", pct, ok)
+	}
+
+	// Separate session via session_id fallback maintains independent totals (80%).
+	conv2 := Payload{
+		SessionID: "conv-2",
+		ContextWindow: &ContextWindow{
+			TotalInputTokens:  5000,
+			TotalOutputTokens: 300,
+			CurrentUsage: &CurrentUsage{
+				InputTokens:          1000,
+				CacheReadInputTokens: 4000,
+			},
+		},
+	}
+	if pct, ok := ResolveSessionCache(cacheDir, conv2); !ok || math.Abs(pct-80.0) > 0.01 {
+		t.Fatalf("conv-2 expected 80%%, got %.2f ok=%v", pct, ok)
+	}
+
+	// Rewind / reset on conv-1: total_input drops to 3000 -> resets cumulative to 50%.
+	rewind := Payload{
+		ConversationID: "conv-1",
+		ContextWindow: &ContextWindow{
+			TotalInputTokens:  3000,
+			TotalOutputTokens: 400,
+			CurrentUsage: &CurrentUsage{
+				InputTokens:          1500,
+				CacheReadInputTokens: 1500,
+			},
+		},
+	}
+	if pct, ok := ResolveSessionCache(cacheDir, rewind); !ok || math.Abs(pct-50.0) > 0.01 {
+		t.Fatalf("rewind expected reset 50%%, got %.2f ok=%v", pct, ok)
+	}
+	// conv-2 remains unaffected at 80%.
+	if pct, ok := ResolveSessionCache(cacheDir, conv2); !ok || math.Abs(pct-80.0) > 0.01 {
+		t.Fatalf("conv-2 should remain 80%%, got %.2f ok=%v", pct, ok)
+	}
+
+	// Render integration: CacheHitPct overrides single-turn CurrentUsage (88% -> 70%).
+	renderPayload := Payload{
+		ContextWindow: &ContextWindow{
+			UsedPercentage:    10,
+			TotalInputTokens:  10000,
+			TotalOutputTokens: 800,
+			CurrentUsage: &CurrentUsage{
+				InputTokens:          1200,
+				CacheReadInputTokens: 8800,
+			},
+		},
+		TerminalWidth: 136,
+	}
+	gotRendered := stripANSI(Render(renderPayload, RenderOptions{CacheHitPct: floatPtr(70)}))
+	if !strings.Contains(gotRendered, "\uf1c0 ━━━─ 70%") {
+		t.Fatalf("expected Render CacheHitPct override 70%%, got %q", gotRendered)
 	}
 }

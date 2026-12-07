@@ -101,10 +101,16 @@ func runStatusLine(hideModel bool, ascii bool) {
 		return
 	}
 
+	var cacheHitPct *float64
+	if pct, ok := ResolveSessionCache(defaultCacheDir(), payload); ok {
+		cacheHitPct = &pct
+	}
+
 	line := Render(payload, RenderOptions{
-		HideModel: hideModel,
-		ASCII:     ascii,
-		Now:       time.Now(),
+		HideModel:   hideModel,
+		ASCII:       ascii,
+		Now:         time.Now(),
+		CacheHitPct: cacheHitPct,
 	})
 	if line != "" {
 		fmt.Println(line)
@@ -193,7 +199,7 @@ func runPreview() {
 			},
 		},
 		CycleMode:     "plan",
-		TerminalWidth: 140,
+		TerminalWidth: 136,
 	}
 
 	freshRem5h := 0.98
@@ -228,7 +234,7 @@ func runPreview() {
 			},
 		},
 		CycleMode:     "auto",
-		TerminalWidth: 140,
+		TerminalWidth: 136,
 	}
 
 	fastRem5h := 0.40
@@ -263,7 +269,7 @@ func runPreview() {
 			},
 		},
 		CycleMode:     "accept-edits",
-		TerminalWidth: 140,
+		TerminalWidth: 136,
 	}
 
 	med := healthy
@@ -272,12 +278,12 @@ func runPreview() {
 	narrow := healthy
 	narrow.TerminalWidth = 68
 
-	fmt.Printf("%-16s %s\n", "healthy (140):", Render(healthy, RenderOptions{Now: now}))
-	fmt.Printf("%-16s %s\n", "fresh-win (140):", Render(freshWin, RenderOptions{Now: now}))
-	fmt.Printf("%-16s %s\n", "burn-fast (140):", Render(burnFast, RenderOptions{Now: now}))
+	fmt.Printf("%-16s %s\n", "healthy (136):", Render(healthy, RenderOptions{Now: now}))
+	fmt.Printf("%-16s %s\n", "fresh-win (136):", Render(freshWin, RenderOptions{Now: now}))
+	fmt.Printf("%-16s %s\n", "burn-fast (136):", Render(burnFast, RenderOptions{Now: now}))
 	fmt.Printf("%-16s %s\n", "medium (100):", Render(med, RenderOptions{Now: now}))
 	fmt.Printf("%-16s %s\n", "narrow (68):", Render(narrow, RenderOptions{Now: now}))
-	fmt.Printf("%-16s %s\n", "ascii (140):", Render(healthy, RenderOptions{ASCII: true, Now: now}))
+	fmt.Printf("%-16s %s\n", "ascii (136):", Render(healthy, RenderOptions{ASCII: true, Now: now}))
 }
 
 func printUsage() {

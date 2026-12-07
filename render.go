@@ -8,11 +8,6 @@ import (
 	"time"
 )
 
-const (
-	window5hSeconds int64 = 5 * 3600
-	window7dSeconds int64 = 7 * 86400
-)
-
 // Palette defines semantic color escape sequences for all status line elements.
 type Palette struct {
 	Reset       string
@@ -40,7 +35,6 @@ type Palette struct {
 	Peach       string
 	Red         string
 	TrackEmpty  string
-	PaceMarker  string
 }
 
 func rgb(r, g, b int) string {
@@ -73,7 +67,6 @@ var catppuccinMocha = Palette{
 	Yellow:      rgb(249, 226, 175), // Yellow #f9e2af
 	Peach:       rgb(250, 179, 135), // Peach #fab387
 	Red:         rgb(243, 139, 168), // Red #f38ba8
-	PaceMarker:  rgb(205, 214, 244), // Text #cdd6f4
 }
 
 var ansi16Palette = Palette{
@@ -102,7 +95,6 @@ var ansi16Palette = Palette{
 	Yellow:      "\x1b[33m",
 	Peach:       "\x1b[93m",
 	Red:         "\x1b[31m",
-	PaceMarker:  "\x1b[97m",
 }
 
 // Style centralizes all icons, progress bar characters, and cache meter glyphs.
@@ -119,7 +111,8 @@ type Style struct {
 	BarEmpty         string
 	BarLeft          string
 	BarRight         string
-	PaceMarker       string
+	QuotaFilled      string
+	QuotaEmpty       string
 	CacheBarFilled   string
 	CacheBarEmpty    string
 	CacheMeterGlyphs []string
@@ -139,7 +132,8 @@ var nerdStyle = Style{
 	BarEmpty:         "░",
 	BarLeft:          "",
 	BarRight:         "",
-	PaceMarker:       "│",
+	QuotaFilled:      "▊",
+	QuotaEmpty:       "░",
 	CacheBarFilled:   "━",
 	CacheBarEmpty:    "─",
 	CacheMeterGlyphs: []string{"▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"},
@@ -159,7 +153,8 @@ var asciiStyle = Style{
 	BarEmpty:        ".",
 	BarLeft:         "[",
 	BarRight:        "]",
-	PaceMarker:      "|",
+	QuotaFilled:     "#",
+	QuotaEmpty:      ".",
 	CacheBarFilled:  "#",
 	CacheBarEmpty:   ".",
 	Separator:       " | ",
@@ -167,12 +162,14 @@ var asciiStyle = Style{
 
 // Payload represents the JSON state piped to stdin by Antigravity CLI.
 type Payload struct {
-	Model         *ModelInfo             `json:"model"`
-	ContextWindow *ContextWindow         `json:"context_window"`
-	Exceeds200k   *bool                  `json:"exceeds_200k_tokens"`
-	Quota         map[string]QuotaBucket `json:"quota"`
-	CycleMode     string                 `json:"cycle_mode"`
-	TerminalWidth int                    `json:"terminal_width"`
+	ConversationID string                 `json:"conversation_id"`
+	SessionID      string                 `json:"session_id"`
+	Model          *ModelInfo             `json:"model"`
+	ContextWindow  *ContextWindow         `json:"context_window"`
+	Exceeds200k    *bool                  `json:"exceeds_200k_tokens"`
+	Quota          map[string]QuotaBucket `json:"quota"`
+	CycleMode      string                 `json:"cycle_mode"`
+	TerminalWidth  int                    `json:"terminal_width"`
 }
 
 // ModelInfo holds the active model metadata.
@@ -211,9 +208,10 @@ type QuotaBucket struct {
 
 // RenderOptions configures status line formatting.
 type RenderOptions struct {
-	HideModel bool
-	ASCII     bool
-	Now       time.Time
+	HideModel   bool
+	ASCII       bool
+	Now         time.Time
+	CacheHitPct *float64
 }
 
 type widthTier int
@@ -240,14 +238,14 @@ func Render(p Payload, opts RenderOptions) string {
 
 	width := p.TerminalWidth
 	if width <= 0 {
-		width = 140
+		width = 136
 	}
 
-	wideCutoff := 138
-	medCutoff := 96
+	wideCutoff := 134
+	medCutoff := 98
 	if opts.HideModel {
-		wideCutoff = 102
-		medCutoff = 68
+		wideCutoff = 98
+		medCutoff = 70
 	}
 
 	tier := tierNarrow
@@ -269,7 +267,7 @@ func Render(p Payload, opts RenderOptions) string {
 		segments = append(segments, seg)
 	}
 
-	if seg := renderTokens(p.ContextWindow, tier, st, pal); seg != "" {
+	if seg := renderTokens(p.ContextWindow, opts.CacheHitPct, tier, st, pal); seg != "" {
 		segments = append(segments, seg)
 	}
 
@@ -369,7 +367,7 @@ func renderContext(cw *ContextWindow, tier widthTier, st Style, pal Palette) str
 	}
 }
 
-func renderTokens(cw *ContextWindow, tier widthTier, st Style, pal Palette) string {
+func renderTokens(cw *ContextWindow, cacheHitPct *float64, tier widthTier, st Style, pal Palette) string {
 	if cw == nil {
 		return ""
 	}
@@ -408,15 +406,22 @@ func renderTokens(cw *ContextWindow, tier widthTier, st Style, pal Palette) stri
 		}
 	}
 
-	if cacheSeg := renderCache(cw.CurrentUsage, tier, st, pal); cacheSeg != "" {
+	if cacheSeg := renderCache(cw.CurrentUsage, cacheHitPct, tier, st, pal); cacheSeg != "" {
 		parts = append(parts, cacheSeg)
 	}
 
 	return strings.Join(parts, " ")
 }
 
-func renderCache(cu *CurrentUsage, tier widthTier, st Style, pal Palette) string {
-	pct, ok := calcCacheHitRate(cu)
+func renderCache(cu *CurrentUsage, cacheHitPct *float64, tier widthTier, st Style, pal Palette) string {
+	var pct float64
+	var ok bool
+	if cacheHitPct != nil {
+		pct = clampFloat(*cacheHitPct, 0, 100)
+		ok = true
+	} else {
+		pct, ok = calcCacheHitRate(cu)
+	}
 	if !ok {
 		return ""
 	}
@@ -459,10 +464,10 @@ func renderGeminiQuota(model *ModelInfo, quotas map[string]QuotaBucket, tier wid
 
 	var parts []string
 	if q5h != nil {
-		parts = append(parts, formatQuotaPart("5h", *q5h, window5hSeconds, tier, st, pal, now))
+		parts = append(parts, formatQuotaPart("5h", *q5h, 5, tier, st, pal, now))
 	}
 	if qWeekly != nil {
-		parts = append(parts, formatQuotaPart("7d", *qWeekly, window7dSeconds, tier, st, pal, now))
+		parts = append(parts, formatQuotaPart("7d", *qWeekly, 7, tier, st, pal, now))
 	}
 
 	prefix := ""
@@ -472,7 +477,7 @@ func renderGeminiQuota(model *ModelInfo, quotas map[string]QuotaBucket, tier wid
 	return prefix + strings.Join(parts, " ")
 }
 
-func formatQuotaPart(label string, b QuotaBucket, windowSec int64, tier widthTier, st Style, pal Palette, now time.Time) string {
+func formatQuotaPart(label string, b QuotaBucket, barWidth int, tier widthTier, st Style, pal Palette, now time.Time) string {
 	resetSec := resolveResetSeconds(b, now)
 
 	if b.RemainingFraction != nil {
@@ -483,11 +488,7 @@ func formatQuotaPart(label string, b QuotaBucket, windowSec int64, tier widthTie
 			return fmt.Sprintf("%s%s:%s%.0f%%%s", pal.Subtext, label, color, pct, pal.Reset)
 		}
 
-		barWidth := 5
-		if tier == tierWide {
-			barWidth = 8
-		}
-		bar := renderQuotaBar(pct, barWidth, color, resetSec, windowSec, st, pal)
+		bar := renderQuotaBar(pct, barWidth, color, st, pal)
 		part := fmt.Sprintf("%s%s%s %s %s%.0f%%%s", pal.Subtext, label, pal.Reset, bar, color, pct, pal.Reset)
 		if tier == tierWide && resetSec > 0 {
 			if cd := formatCountdown(resetSec); cd != "" {
@@ -564,8 +565,8 @@ func renderTrackBar(pct float64, width int, color, left, right, filledChar, empt
 	return b.String()
 }
 
-// renderQuotaBar draws a transparent-background dot-matrix bar with a centered neutral vertical reset marker.
-func renderQuotaBar(remPct float64, width int, color string, resetSec, windowSec int64, st Style, pal Palette) string {
+// renderQuotaBar draws segmented remaining blocks and dot-matrix used cells (5 for 5h, 7 for 7d).
+func renderQuotaBar(remPct float64, width int, color string, st Style, pal Palette) string {
 	if width <= 0 {
 		return ""
 	}
@@ -584,16 +585,6 @@ func renderQuotaBar(remPct float64, width int, color string, resetSec, windowSec
 		filled = int(math.Round(remFrac))
 	}
 
-	showPace := false
-	paceIdx := 0
-	if resetSec > 0 && windowSec > 0 && resetSec <= windowSec {
-		timeLeftFrac := clampFloat(float64(resetSec)/float64(windowSec), 0, 1)
-		if !(timeLeftFrac >= 0.93 && remPct >= 90) {
-			showPace = true
-			paceIdx = min(max(int(math.Round(timeLeftFrac*float64(width-1))), 0), width-1)
-		}
-	}
-
 	var b strings.Builder
 	if st.BarLeft != "" {
 		b.WriteString(pal.Muted)
@@ -603,16 +594,11 @@ func renderQuotaBar(remPct float64, width int, color string, resetSec, windowSec
 
 	prevStyle := ""
 	for i := range width {
-		var cellStyle, cellChar string
-		if showPace && i == paceIdx {
-			cellStyle = pal.PaceMarker
-			cellChar = st.PaceMarker
-		} else if i < filled {
+		cellStyle := pal.TrackEmpty
+		cellChar := st.QuotaEmpty
+		if i < filled {
 			cellStyle = color
-			cellChar = st.BarFilled
-		} else {
-			cellStyle = pal.TrackEmpty
-			cellChar = st.BarEmpty
+			cellChar = st.QuotaFilled
 		}
 		if cellStyle != prevStyle {
 			if prevStyle != "" {

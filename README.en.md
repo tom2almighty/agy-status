@@ -4,7 +4,7 @@
 
 ## Project Overview
 
-A single-binary status line tool built on the native Antigravity CLI `statusLine` interface, using Catppuccin Mocha colors and Nerd Fonts icons to display model and thinking effort, context window, token counts, cache hit rate bar, and Gemini 5h/weekly dot-matrix progress with a time-pace indicator.
+A single-binary status line tool built on the native Antigravity CLI `statusLine` interface, using Catppuccin Mocha colors and Nerd Fonts icons to display model and thinking effort, context window, token counts, session-cumulative cache hit rate bar, and segmented Gemini quota bars (5 blocks for 5h, 7 blocks for 7d).
 
 ## Development Setup
 
