@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-var version = "0.2.0"
+var version = "0.2.1"
 
 const maxStdinSize = 4 << 20 // 4 MiB
 
