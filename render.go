@@ -9,76 +9,160 @@ import (
 )
 
 const (
-	ansiReset       = "\x1b[0m"
-	ansiDim         = "\x1b[90m"
-	ansiRed         = "\x1b[31m"
-	ansiGreen       = "\x1b[32m"
-	ansiYellow      = "\x1b[33m"
-	ansiWhite       = "\x1b[37m"
-	ansiBrightRed   = "\x1b[91m"
-	ansiBrightWhite = "\x1b[97m"
-
 	window5hSeconds int64 = 5 * 3600
 	window7dSeconds int64 = 7 * 86400
 )
 
-// Style centralizes all icons, progress bar characters, and ring glyphs.
-type Style struct {
-	IconModel   string
-	IconContext string
-	IconToken   string
-	IconQuota   string
-	IconIn      string
-	IconOut     string
-	BarFilled   string
-	BarEmpty    string
-	BarLeft     string
-	BarRight    string
-	PaceMarker  string
-	RingGlyphs  []string
+// Palette defines semantic color escape sequences for all status line elements.
+type Palette struct {
+	Reset       string
 	Separator   string
+	Muted       string
+	Subtext     string
+	Text        string
+	ModelIcon   string
+	ModelName   string
+	ModePlan    string
+	ModeAuto    string
+	ModeAccept  string
+	EffortLow   string
+	EffortMed   string
+	EffortHigh  string
+	EffortMax   string
+	ContextIcon string
+	TokenIcon   string
+	TokenIn     string
+	TokenOut    string
+	CacheIcon   string
+	QuotaIcon   string
+	Green       string
+	Yellow      string
+	Peach       string
+	Red         string
+	TrackEmpty  string
+	PaceMarker  string
+}
+
+func rgb(r, g, b int) string {
+	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm", r, g, b)
+}
+
+var catppuccinMocha = Palette{
+	Reset:       "\x1b[0m",
+	Separator:   rgb(88, 91, 112),   // Surface2 #585b70
+	TrackEmpty:  rgb(88, 91, 112),   // Surface2 #585b70
+	Muted:       rgb(108, 112, 134), // Overlay0 #6c7086
+	Subtext:     rgb(166, 173, 200), // Subtext0 #a6adc8
+	Text:        rgb(205, 214, 244), // Text #cdd6f4
+	ModelIcon:   rgb(203, 166, 247), // Mauve #cba6f7
+	ModelName:   rgb(180, 190, 254), // Lavender #b4befe
+	ModePlan:    rgb(137, 180, 250), // Blue #89b4fa
+	ModeAuto:    rgb(148, 226, 213), // Teal #94e2d5
+	ModeAccept:  rgb(250, 179, 135), // Peach #fab387
+	EffortLow:   rgb(148, 226, 213), // Teal #94e2d5
+	EffortMed:   rgb(137, 220, 235), // Sky #89dceb
+	EffortHigh:  rgb(250, 179, 135), // Peach #fab387
+	EffortMax:   rgb(245, 194, 231), // Pink #f5c2e7
+	ContextIcon: rgb(137, 180, 250), // Blue #89b4fa
+	TokenIcon:   rgb(249, 226, 175), // Yellow #f9e2af
+	TokenIn:     rgb(137, 220, 235), // Sky #89dceb
+	TokenOut:    rgb(250, 179, 135), // Peach #fab387
+	CacheIcon:   rgb(148, 226, 213), // Teal #94e2d5
+	QuotaIcon:   rgb(242, 205, 205), // Flamingo #f2cdcd
+	Green:       rgb(166, 227, 161), // Green #a6e3a1
+	Yellow:      rgb(249, 226, 175), // Yellow #f9e2af
+	Peach:       rgb(250, 179, 135), // Peach #fab387
+	Red:         rgb(243, 139, 168), // Red #f38ba8
+	PaceMarker:  rgb(205, 214, 244), // Text #cdd6f4
+}
+
+var ansi16Palette = Palette{
+	Reset:       "\x1b[0m",
+	Separator:   "\x1b[90m",
+	TrackEmpty:  "\x1b[90m",
+	Muted:       "\x1b[90m",
+	Subtext:     "\x1b[37m",
+	Text:        "\x1b[97m",
+	ModelIcon:   "\x1b[35m",
+	ModelName:   "\x1b[97m",
+	ModePlan:    "\x1b[34m",
+	ModeAuto:    "\x1b[36m",
+	ModeAccept:  "\x1b[33m",
+	EffortLow:   "\x1b[36m",
+	EffortMed:   "\x1b[96m",
+	EffortHigh:  "\x1b[33m",
+	EffortMax:   "\x1b[95m",
+	ContextIcon: "\x1b[34m",
+	TokenIcon:   "\x1b[33m",
+	TokenIn:     "\x1b[36m",
+	TokenOut:    "\x1b[33m",
+	CacheIcon:   "\x1b[36m",
+	QuotaIcon:   "\x1b[35m",
+	Green:       "\x1b[32m",
+	Yellow:      "\x1b[33m",
+	Peach:       "\x1b[93m",
+	Red:         "\x1b[31m",
+	PaceMarker:  "\x1b[97m",
+}
+
+// Style centralizes all icons, progress bar characters, and cache meter glyphs.
+type Style struct {
+	IconModel        string
+	IconContext      string
+	IconToken        string
+	IconCache        string
+	IconCacheNarrow  string
+	IconQuota        string
+	IconIn           string
+	IconOut          string
+	BarFilled        string
+	BarEmpty         string
+	BarLeft          string
+	BarRight         string
+	PaceMarker       string
+	CacheBarFilled   string
+	CacheBarEmpty    string
+	CacheMeterGlyphs []string
+	Separator        string
 }
 
 var nerdStyle = Style{
-	IconModel:   "\uf2db ",     // nf-fa-microchip
-	IconContext: "\uf0e4 ",     // nf-fa-tachometer
-	IconToken:   "\uf0e7 ",     // nf-fa-bolt
-	IconQuota:   "\U000f0674 ", // nf-md-creation
-	IconIn:      "↑",
-	IconOut:     "↓",
-	BarFilled:   "█",
-	BarEmpty:    "░",
-	BarLeft:     "",
-	BarRight:    "",
-	PaceMarker:  "┃",
-	RingGlyphs: []string{
-		"\U000f0766", // nf-md-circle_outline (0%)
-		"\U000f0a9e", // nf-md-circle_slice_1
-		"\U000f0a9f", // nf-md-circle_slice_2
-		"\U000f0aa0", // nf-md-circle_slice_3
-		"\U000f0aa1", // nf-md-circle_slice_4
-		"\U000f0aa2", // nf-md-circle_slice_5
-		"\U000f0aa3", // nf-md-circle_slice_6
-		"\U000f0aa4", // nf-md-circle_slice_7
-		"\U000f0aa5", // nf-md-circle_slice_8 (100%)
-	},
-	Separator: " | ",
+	IconModel:        "\uf2db ",     // nf-fa-microchip
+	IconContext:      "\uf0e4 ",     // nf-fa-tachometer
+	IconToken:        "\uf0e7 ",     // nf-fa-bolt
+	IconCache:        "\uf1c0 ",     // nf-fa-database
+	IconCacheNarrow:  "\uf1c0 ",     // nf-fa-database
+	IconQuota:        "\U000f0674 ", // nf-md-creation
+	IconIn:           "↑",
+	IconOut:          "↓",
+	BarFilled:        "█",
+	BarEmpty:         "░",
+	BarLeft:          "",
+	BarRight:         "",
+	PaceMarker:       "│",
+	CacheBarFilled:   "━",
+	CacheBarEmpty:    "─",
+	CacheMeterGlyphs: []string{"▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"},
+	Separator:        " │ ",
 }
 
 var asciiStyle = Style{
-	IconModel:   "",
-	IconContext: "CTX ",
-	IconToken:   "TOK ",
-	IconQuota:   "Gemini ",
-	IconIn:      "in:",
-	IconOut:     "out:",
-	BarFilled:   "#",
-	BarEmpty:    ".",
-	BarLeft:     "[",
-	BarRight:    "]",
-	PaceMarker:  "|",
-	RingGlyphs:  []string{"○", "◔", "◑", "◕", "●"},
-	Separator:   " | ",
+	IconModel:       "",
+	IconContext:     "CTX ",
+	IconToken:       "TOK ",
+	IconCache:       "cache ",
+	IconCacheNarrow: "c:",
+	IconQuota:       "Gemini ",
+	IconIn:          "in:",
+	IconOut:         "out:",
+	BarFilled:       "#",
+	BarEmpty:        ".",
+	BarLeft:         "[",
+	BarRight:        "]",
+	PaceMarker:      "|",
+	CacheBarFilled:  "#",
+	CacheBarEmpty:   ".",
+	Separator:       " | ",
 }
 
 // Payload represents the JSON state piped to stdin by Antigravity CLI.
@@ -148,8 +232,10 @@ func Render(p Payload, opts RenderOptions) string {
 	}
 
 	st := nerdStyle
+	pal := catppuccinMocha
 	if opts.ASCII {
 		st = asciiStyle
+		pal = ansi16Palette
 	}
 
 	width := p.TerminalWidth
@@ -174,32 +260,32 @@ func Render(p Payload, opts RenderOptions) string {
 	var segments []string
 
 	if !opts.HideModel {
-		if seg := renderModel(p.Model, p.CycleMode, tier, st); seg != "" {
+		if seg := renderModel(p.Model, p.CycleMode, tier, st, pal); seg != "" {
 			segments = append(segments, seg)
 		}
 	}
 
-	if seg := renderContext(p.ContextWindow, tier, st); seg != "" {
+	if seg := renderContext(p.ContextWindow, tier, st, pal); seg != "" {
 		segments = append(segments, seg)
 	}
 
-	if seg := renderTokens(p.ContextWindow, tier, st); seg != "" {
+	if seg := renderTokens(p.ContextWindow, tier, st, pal); seg != "" {
 		segments = append(segments, seg)
 	}
 
-	if seg := renderGeminiQuota(p.Model, p.Quota, tier, st, now); seg != "" {
+	if seg := renderGeminiQuota(p.Model, p.Quota, tier, st, pal, now); seg != "" {
 		segments = append(segments, seg)
 	}
 
 	if len(segments) == 0 {
-		return ansiDim + "agy-status ready" + ansiReset
+		return pal.Muted + "agy-status ready" + pal.Reset
 	}
 
-	sep := ansiDim + st.Separator + ansiReset
+	sep := pal.Separator + st.Separator + pal.Reset
 	return strings.Join(segments, sep)
 }
 
-func renderModel(model *ModelInfo, cycleMode string, tier widthTier, st Style) string {
+func renderModel(model *ModelInfo, cycleMode string, tier widthTier, st Style, pal Palette) string {
 	if model == nil {
 		return ""
 	}
@@ -211,48 +297,79 @@ func renderModel(model *ModelInfo, cycleMode string, tier widthTier, st Style) s
 		return ""
 	}
 
-	out := ansiWhite + st.IconModel + name + ansiReset
-	if tier == tierWide && cycleMode != "" {
-		out += " " + ansiDim + "[" + cycleMode + "]" + ansiReset
+	effort := strings.ToLower(strings.TrimSpace(model.Effort))
+	if effort != "" {
+		suffix := "(" + effort + ")"
+		if strings.HasSuffix(strings.ToLower(name), suffix) {
+			name = strings.TrimSpace(name[:len(name)-len(suffix)])
+		}
 	}
-	return out
+
+	var b strings.Builder
+	if st.IconModel != "" {
+		b.WriteString(pal.ModelIcon)
+		b.WriteString(st.IconModel)
+		b.WriteString(pal.Reset)
+	}
+	b.WriteString(pal.ModelName)
+	b.WriteString(name)
+	b.WriteString(pal.Reset)
+
+	if effort != "" {
+		b.WriteByte(' ')
+		b.WriteString(effortColor(effort, pal))
+		b.WriteByte('(')
+		b.WriteString(effort)
+		b.WriteByte(')')
+		b.WriteString(pal.Reset)
+	}
+
+	if tier == tierWide && cycleMode != "" {
+		b.WriteByte(' ')
+		b.WriteString(modeColor(cycleMode, pal))
+		b.WriteByte('[')
+		b.WriteString(cycleMode)
+		b.WriteByte(']')
+		b.WriteString(pal.Reset)
+	}
+	return b.String()
 }
 
-func renderContext(cw *ContextWindow, tier widthTier, st Style) string {
+func renderContext(cw *ContextWindow, tier widthTier, st Style, pal Palette) string {
 	if cw == nil {
 		return ""
 	}
 
 	pct := clampFloat(cw.UsedPercentage, 0, 100)
-	color := contextColor(pct)
+	color := contextColor(pct, pal)
 	prefix := ""
 	if st.IconContext != "" {
-		prefix = ansiDim + st.IconContext + ansiReset
+		prefix = pal.ContextIcon + st.IconContext + pal.Reset
 	}
 
 	switch tier {
 	case tierWide:
-		bar := renderColoredBar(pct, 8, color, st)
-		base := fmt.Sprintf("%s%s%.1f%%%s %s", prefix, color, pct, ansiReset, bar)
+		bar := renderTrackBar(pct, 8, color, st.BarLeft, st.BarRight, st.BarFilled, st.BarEmpty, pal)
+		base := fmt.Sprintf("%s%s%.1f%%%s %s", prefix, color, pct, pal.Reset, bar)
 		if cw.ContextWindowSize > 0 {
 			usedTokens := int64(math.Round(pct / 100.0 * float64(cw.ContextWindowSize)))
-			base += " " + ansiDim + formatTokensCompact(usedTokens) + "/" + formatTokensCompact(cw.ContextWindowSize) + ansiReset
+			base += " " + pal.Subtext + formatTokensCompact(usedTokens) + "/" + formatTokensCompact(cw.ContextWindowSize) + pal.Reset
 		}
 		return base
 	case tierMedium:
-		bar := renderColoredBar(pct, 5, color, st)
-		base := fmt.Sprintf("%s%s%.0f%%%s %s", prefix, color, pct, ansiReset, bar)
+		bar := renderTrackBar(pct, 5, color, st.BarLeft, st.BarRight, st.BarFilled, st.BarEmpty, pal)
+		base := fmt.Sprintf("%s%s%.0f%%%s %s", prefix, color, pct, pal.Reset, bar)
 		if cw.ContextWindowSize > 0 {
 			usedTokens := int64(math.Round(pct / 100.0 * float64(cw.ContextWindowSize)))
-			base += " " + ansiDim + formatTokensCompact(usedTokens) + "/" + formatTokensCompact(cw.ContextWindowSize) + ansiReset
+			base += " " + pal.Subtext + formatTokensCompact(usedTokens) + "/" + formatTokensCompact(cw.ContextWindowSize) + pal.Reset
 		}
 		return base
 	default:
-		return fmt.Sprintf("%s%s%.0f%%%s", prefix, color, pct, ansiReset)
+		return fmt.Sprintf("%s%s%.0f%%%s", prefix, color, pct, pal.Reset)
 	}
 }
 
-func renderTokens(cw *ContextWindow, tier widthTier, st Style) string {
+func renderTokens(cw *ContextWindow, tier widthTier, st Style, pal Palette) string {
 	if cw == nil {
 		return ""
 	}
@@ -264,41 +381,77 @@ func renderTokens(cw *ContextWindow, tier widthTier, st Style) string {
 		case tierWide:
 			prefix := ""
 			if st.IconToken != "" {
-				prefix = ansiDim + st.IconToken + ansiReset
+				prefix = pal.TokenIcon + st.IconToken + pal.Reset
 			}
 			parts = append(parts, fmt.Sprintf("%s%s%s%s%s %s%s%s%s",
 				prefix,
-				ansiDim, st.IconIn, ansiReset, formatTokens(cw.TotalInputTokens),
-				ansiDim, st.IconOut, ansiReset, formatTokens(cw.TotalOutputTokens),
+				pal.TokenIn, st.IconIn, formatTokens(cw.TotalInputTokens), pal.Reset,
+				pal.TokenOut, st.IconOut, formatTokens(cw.TotalOutputTokens), pal.Reset,
 			))
 		case tierMedium:
 			prefix := ""
 			if st.IconToken != "" {
-				prefix = ansiDim + st.IconToken + ansiReset
+				prefix = pal.TokenIcon + st.IconToken + pal.Reset
 			}
-			parts = append(parts, fmt.Sprintf("%s%s/%s",
+			parts = append(parts, fmt.Sprintf("%s%s%s%s/%s%s%s",
 				prefix,
-				formatTokensCompact(cw.TotalInputTokens),
-				formatTokensCompact(cw.TotalOutputTokens),
+				pal.TokenIn, formatTokensCompact(cw.TotalInputTokens),
+				pal.Muted,
+				pal.TokenOut, formatTokensCompact(cw.TotalOutputTokens), pal.Reset,
 			))
 		default:
-			parts = append(parts, fmt.Sprintf("%s/%s",
-				formatTokensCompact(cw.TotalInputTokens),
-				formatTokensCompact(cw.TotalOutputTokens),
+			parts = append(parts, fmt.Sprintf("%s%s%s/%s%s%s",
+				pal.TokenIn, formatTokensCompact(cw.TotalInputTokens),
+				pal.Muted,
+				pal.TokenOut, formatTokensCompact(cw.TotalOutputTokens), pal.Reset,
 			))
 		}
 	}
 
-	if cachePct, ok := calcCacheHitRate(cw.CurrentUsage); ok {
-		cc := cacheColor(cachePct)
-		ring := renderRing(cachePct, cc, st)
-		parts = append(parts, fmt.Sprintf("%s %s%.0f%%%s", ring, cc, cachePct, ansiReset))
+	if cacheSeg := renderCache(cw.CurrentUsage, tier, st, pal); cacheSeg != "" {
+		parts = append(parts, cacheSeg)
 	}
 
 	return strings.Join(parts, " ")
 }
 
-func renderGeminiQuota(model *ModelInfo, quotas map[string]QuotaBucket, tier widthTier, st Style, now time.Time) string {
+func renderCache(cu *CurrentUsage, tier widthTier, st Style, pal Palette) string {
+	pct, ok := calcCacheHitRate(cu)
+	if !ok {
+		return ""
+	}
+	cc := cacheColor(pct, pal)
+
+	switch tier {
+	case tierWide:
+		bar := renderTrackBar(pct, 4, cc, st.BarLeft, st.BarRight, st.CacheBarFilled, st.CacheBarEmpty, pal)
+		return fmt.Sprintf("%s%s%s%s %s%.0f%%%s",
+			pal.CacheIcon, st.IconCache, pal.Reset,
+			bar,
+			cc, pct, pal.Reset,
+		)
+	case tierMedium:
+		meter := renderCacheMeter(pct, cc, st, pal)
+		if meter != "" {
+			return fmt.Sprintf("%s%s%s%s %s%.0f%%%s",
+				pal.CacheIcon, st.IconCache, pal.Reset,
+				meter,
+				cc, pct, pal.Reset,
+			)
+		}
+		return fmt.Sprintf("%s%s%s%s%.0f%%%s",
+			pal.CacheIcon, st.IconCache, pal.Reset,
+			cc, pct, pal.Reset,
+		)
+	default:
+		return fmt.Sprintf("%s%s%s%s%.0f%%%s",
+			pal.CacheIcon, st.IconCacheNarrow, pal.Reset,
+			cc, pct, pal.Reset,
+		)
+	}
+}
+
+func renderGeminiQuota(model *ModelInfo, quotas map[string]QuotaBucket, tier widthTier, st Style, pal Palette, now time.Time) string {
 	q5h, qWeekly := SelectGeminiQuotas(model, quotas)
 	if q5h == nil && qWeekly == nil {
 		return ""
@@ -306,53 +459,53 @@ func renderGeminiQuota(model *ModelInfo, quotas map[string]QuotaBucket, tier wid
 
 	var parts []string
 	if q5h != nil {
-		parts = append(parts, formatQuotaPart("5h", *q5h, window5hSeconds, tier, st, now))
+		parts = append(parts, formatQuotaPart("5h", *q5h, window5hSeconds, tier, st, pal, now))
 	}
 	if qWeekly != nil {
-		parts = append(parts, formatQuotaPart("7d", *qWeekly, window7dSeconds, tier, st, now))
+		parts = append(parts, formatQuotaPart("7d", *qWeekly, window7dSeconds, tier, st, pal, now))
 	}
 
 	prefix := ""
 	if st.IconQuota != "" {
-		prefix = ansiDim + st.IconQuota + ansiReset
+		prefix = pal.QuotaIcon + st.IconQuota + pal.Reset
 	}
 	return prefix + strings.Join(parts, " ")
 }
 
-func formatQuotaPart(label string, b QuotaBucket, windowSec int64, tier widthTier, st Style, now time.Time) string {
+func formatQuotaPart(label string, b QuotaBucket, windowSec int64, tier widthTier, st Style, pal Palette, now time.Time) string {
 	resetSec := resolveResetSeconds(b, now)
 
 	if b.RemainingFraction != nil {
 		pct := clampFloat(*b.RemainingFraction*100.0, 0, 100)
-		color := quotaColor(pct)
+		color := quotaColor(pct, pal)
 
 		if tier == tierNarrow {
-			return fmt.Sprintf("%s%s:%.0f%%%s", color, label, pct, ansiReset)
+			return fmt.Sprintf("%s%s:%s%.0f%%%s", pal.Subtext, label, color, pct, pal.Reset)
 		}
 
 		barWidth := 5
 		if tier == tierWide {
 			barWidth = 8
 		}
-		bar := renderQuotaBar(pct, barWidth, color, resetSec, windowSec, st)
-		part := fmt.Sprintf("%s%s%s %s %s%.0f%%%s", ansiDim, label, ansiReset, bar, color, pct, ansiReset)
+		bar := renderQuotaBar(pct, barWidth, color, resetSec, windowSec, st, pal)
+		part := fmt.Sprintf("%s%s%s %s %s%.0f%%%s", pal.Subtext, label, pal.Reset, bar, color, pct, pal.Reset)
 		if tier == tierWide && resetSec > 0 {
 			if cd := formatCountdown(resetSec); cd != "" {
-				part += ansiDim + "(" + cd + ")" + ansiReset
+				part += pal.Muted + "(" + cd + ")" + pal.Reset
 			}
 		}
 		return part
 	}
 
 	amt := *b.RemainingAmount
-	color := ansiGreen
+	color := pal.Green
 	if amt <= 0 {
-		color = ansiRed
+		color = pal.Red
 	}
-	part := fmt.Sprintf("%s%s:%s%s", color, label, formatAmount(amt), ansiReset)
+	part := fmt.Sprintf("%s%s:%s%s%s", pal.Subtext, label, color, formatAmount(amt), pal.Reset)
 	if tier == tierWide && resetSec > 0 {
 		if cd := formatCountdown(resetSec); cd != "" {
-			part += ansiDim + "(" + cd + ")" + ansiReset
+			part += pal.Muted + "(" + cd + ")" + pal.Reset
 		}
 	}
 	return part
@@ -370,68 +523,30 @@ func calcCacheHitRate(cu *CurrentUsage) (float64, bool) {
 	return clampFloat(float64(cu.CacheReadInputTokens)/float64(total)*100.0, 0, 100), true
 }
 
-// renderColoredBar draws a colored filled/dim empty progress bar.
-func renderColoredBar(pct float64, width int, color string, st Style) string {
-	return renderQuotaBar(pct, width, color, 0, 0, st)
-}
-
-// renderQuotaBar draws a colored progress bar with an optional vertical time-pace marker.
-func renderQuotaBar(remPct float64, width int, color string, resetSec int64, windowSec int64, st Style) string {
+func renderTrackBar(pct float64, width int, color, left, right, filledChar, emptyChar string, pal Palette) string {
 	if width <= 0 {
 		return ""
 	}
-	remFrac := clampFloat(remPct, 0, 100) / 100.0
-	filled := int(math.Round(remFrac * float64(width)))
-	if filled < 0 {
-		filled = 0
-	}
-	if filled > width {
-		filled = width
-	}
-
-	showPace := false
-	paceIdx := 0
-	paceColor := ansiBrightWhite
-	if resetSec > 0 && windowSec > 0 && resetSec <= windowSec {
-		timeLeftFrac := clampFloat(float64(resetSec)/float64(windowSec), 0, 1)
-		if !(remFrac >= 0.995 && timeLeftFrac >= 0.98) {
-			showPace = true
-			paceIdx = int(math.Round(timeLeftFrac * float64(width-1)))
-			if paceIdx < 0 {
-				paceIdx = 0
-			}
-			if paceIdx >= width {
-				paceIdx = width - 1
-			}
-			if remFrac < timeLeftFrac {
-				paceColor = ansiBrightRed
-			}
-		}
-	}
+	pct = clampFloat(pct, 0, 100)
+	filled := min(max(int(math.Round(pct/100.0*float64(width))), 0), width)
 
 	var b strings.Builder
-	if st.BarLeft != "" {
-		b.WriteString(ansiDim)
-		b.WriteString(st.BarLeft)
-		b.WriteString(ansiReset)
+	if left != "" {
+		b.WriteString(pal.Muted)
+		b.WriteString(left)
+		b.WriteString(pal.Reset)
 	}
-
 	prevColor := ""
-	for i := 0; i < width; i++ {
-		var cellColor, cellChar string
-		if showPace && i == paceIdx {
-			cellColor = paceColor
-			cellChar = st.PaceMarker
-		} else if i < filled {
+	for i := range width {
+		cellColor := pal.TrackEmpty
+		cellChar := emptyChar
+		if i < filled {
 			cellColor = color
-			cellChar = st.BarFilled
-		} else {
-			cellColor = ansiDim
-			cellChar = st.BarEmpty
+			cellChar = filledChar
 		}
 		if cellColor != prevColor {
 			if prevColor != "" {
-				b.WriteString(ansiReset)
+				b.WriteString(pal.Reset)
 			}
 			b.WriteString(cellColor)
 			prevColor = cellColor
@@ -439,38 +554,82 @@ func renderQuotaBar(remPct float64, width int, color string, resetSec int64, win
 		b.WriteString(cellChar)
 	}
 	if prevColor != "" {
-		b.WriteString(ansiReset)
+		b.WriteString(pal.Reset)
 	}
-
-	if st.BarRight != "" {
-		b.WriteString(ansiDim)
-		b.WriteString(st.BarRight)
-		b.WriteString(ansiReset)
+	if right != "" {
+		b.WriteString(pal.Muted)
+		b.WriteString(right)
+		b.WriteString(pal.Reset)
 	}
 	return b.String()
 }
 
-// renderRing maps a percentage [0, 100] onto radial chart glyphs without snapping non-100% values to solid full.
-func renderRing(pct float64, color string, st Style) string {
-	if len(st.RingGlyphs) == 0 {
+// renderQuotaBar draws a colored progress bar with an optional vertical time-pace marker.
+func renderQuotaBar(remPct float64, width int, color string, resetSec int64, windowSec int64, st Style, pal Palette) string {
+	if width <= 0 {
+		return ""
+	}
+	remFrac := clampFloat(remPct, 0, 100) / 100.0
+	filled := min(max(int(math.Round(remFrac*float64(width))), 0), width)
+
+	showPace := false
+	paceIdx := 0
+	if resetSec > 0 && windowSec > 0 && resetSec <= windowSec {
+		timeLeftFrac := clampFloat(float64(resetSec)/float64(windowSec), 0, 1)
+		if !(remFrac >= 0.995 && timeLeftFrac >= 0.97) {
+			showPace = true
+			paceIdx = min(max(int(math.Round(timeLeftFrac*float64(width-1))), 0), width-1)
+		}
+	}
+
+	var b strings.Builder
+	if st.BarLeft != "" {
+		b.WriteString(pal.Muted)
+		b.WriteString(st.BarLeft)
+		b.WriteString(pal.Reset)
+	}
+
+	prevColor := ""
+	for i := range width {
+		var cellColor, cellChar string
+		if showPace && i == paceIdx {
+			cellColor = pal.PaceMarker
+			cellChar = st.PaceMarker
+		} else if i < filled {
+			cellColor = color
+			cellChar = st.BarFilled
+		} else {
+			cellColor = pal.TrackEmpty
+			cellChar = st.BarEmpty
+		}
+		if cellColor != prevColor {
+			if prevColor != "" {
+				b.WriteString(pal.Reset)
+			}
+			b.WriteString(cellColor)
+			prevColor = cellColor
+		}
+		b.WriteString(cellChar)
+	}
+	if prevColor != "" {
+		b.WriteString(pal.Reset)
+	}
+
+	if st.BarRight != "" {
+		b.WriteString(pal.Muted)
+		b.WriteString(st.BarRight)
+		b.WriteString(pal.Reset)
+	}
+	return b.String()
+}
+
+func renderCacheMeter(pct float64, color string, st Style, pal Palette) string {
+	if len(st.CacheMeterGlyphs) == 0 {
 		return ""
 	}
 	pct = clampFloat(pct, 0, 100)
-	if pct <= 0 || len(st.RingGlyphs) == 1 {
-		return color + st.RingGlyphs[0] + ansiReset
-	}
-	if pct >= 97 || len(st.RingGlyphs) == 2 {
-		return color + st.RingGlyphs[len(st.RingGlyphs)-1] + ansiReset
-	}
-	inner := len(st.RingGlyphs) - 2
-	idx := int(math.Ceil(pct / 97.0 * float64(inner)))
-	if idx < 1 {
-		idx = 1
-	}
-	if idx > inner {
-		idx = inner
-	}
-	return color + st.RingGlyphs[idx] + ansiReset
+	idx := min(max(int(math.Round(pct/100.0*float64(len(st.CacheMeterGlyphs)-1))), 0), len(st.CacheMeterGlyphs)-1)
+	return color + st.CacheMeterGlyphs[idx] + pal.Reset
 }
 
 // SelectGeminiQuotas picks the active 5h and weekly Gemini quota buckets.
@@ -567,10 +726,7 @@ func resolveResetSeconds(b QuotaBucket, now time.Time) int64 {
 		}
 	}
 	sec := int64(t.Sub(now).Seconds())
-	if sec <= 0 {
-		return 0
-	}
-	return sec
+	return max(sec, 0)
 }
 
 func formatCountdown(sec int64) string {
@@ -594,9 +750,7 @@ func formatCountdown(sec int64) string {
 }
 
 func formatTokens(n int64) string {
-	if n < 0 {
-		n = 0
-	}
+	n = max(n, 0)
 	if n < 1000 {
 		return fmt.Sprintf("%d", n)
 	}
@@ -607,9 +761,7 @@ func formatTokens(n int64) string {
 }
 
 func formatTokensCompact(n int64) string {
-	if n < 0 {
-		n = 0
-	}
+	n = max(n, 0)
 	if n < 1000 {
 		return fmt.Sprintf("%d", n)
 	}
@@ -626,36 +778,64 @@ func formatAmount(v float64) string {
 	return fmt.Sprintf("%.1f", v)
 }
 
-func contextColor(pct float64) string {
+func effortColor(effort string, pal Palette) string {
+	switch effort {
+	case "low":
+		return pal.EffortLow
+	case "medium":
+		return pal.EffortMed
+	case "high":
+		return pal.EffortHigh
+	case "xhigh", "max":
+		return pal.EffortMax
+	default:
+		return pal.Subtext
+	}
+}
+
+func modeColor(mode string, pal Palette) string {
+	switch mode {
+	case "plan":
+		return pal.ModePlan
+	case "auto":
+		return pal.ModeAuto
+	case "accept-edits":
+		return pal.ModeAccept
+	default:
+		return pal.Subtext
+	}
+}
+
+func contextColor(pct float64, pal Palette) string {
 	switch {
 	case pct >= 85:
-		return ansiRed
+		return pal.Red
 	case pct >= 60:
-		return ansiYellow
+		return pal.Yellow
 	default:
-		return ansiGreen
+		return pal.Green
 	}
 }
 
-func quotaColor(pct float64) string {
+func quotaColor(pct float64, pal Palette) string {
 	switch {
 	case pct <= 20:
-		return ansiRed
+		return pal.Red
 	case pct <= 50:
-		return ansiYellow
+		return pal.Yellow
 	default:
-		return ansiGreen
+		return pal.Green
 	}
 }
 
-func cacheColor(pct float64) string {
+func cacheColor(pct float64, pal Palette) string {
 	switch {
 	case pct >= 70:
-		return ansiGreen
+		return pal.Green
 	case pct >= 30:
-		return ansiYellow
+		return pal.Yellow
 	default:
-		return ansiRed
+		return pal.Red
 	}
 }
 
@@ -663,11 +843,5 @@ func clampFloat(v, minVal, maxVal float64) float64 {
 	if math.IsNaN(v) || math.IsInf(v, 0) {
 		return minVal
 	}
-	if v < minVal {
-		return minVal
-	}
-	if v > maxVal {
-		return maxVal
-	}
-	return v
+	return min(max(v, minVal), maxVal)
 }

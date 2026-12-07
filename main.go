@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-var version = "0.1.0"
+var version = "0.2.0"
 
 const maxStdinSize = 4 << 20 // 4 MiB
 
@@ -196,14 +196,50 @@ func runPreview() {
 		TerminalWidth: 140,
 	}
 
+	freshRem5h := 0.98
+	freshRem7d := 0.97
+	freshSec5h := int64(4*3600 + 56*60) // ~98.7% time left -> calm normal marker
+	freshSec7d := int64(6*86400 + 22*3600)
+	freshWin := Payload{
+		Model: &ModelInfo{
+			ID:          "Gemini 4 Neon",
+			DisplayName: "Gemini 4 Neon",
+			Effort:      "high",
+		},
+		ContextWindow: &ContextWindow{
+			TotalInputTokens:  22400,
+			TotalOutputTokens: 8120,
+			ContextWindowSize: 1048576,
+			UsedPercentage:    4.8,
+			CurrentUsage: &CurrentUsage{
+				InputTokens:          2800,
+				OutputTokens:         400,
+				CacheReadInputTokens: 17200, // 86%
+			},
+		},
+		Quota: map[string]QuotaBucket{
+			"gemini-5h": {
+				RemainingFraction: &freshRem5h,
+				ResetInSeconds:    &freshSec5h,
+			},
+			"gemini-weekly": {
+				RemainingFraction: &freshRem7d,
+				ResetInSeconds:    &freshSec7d,
+			},
+		},
+		CycleMode:     "auto",
+		TerminalWidth: 140,
+	}
+
 	fastRem5h := 0.40
 	fastRem7d := 0.12
 	fastSec5h := int64(4*3600 + 20*60) // ~87% time left -> faster than pace
 	fastSec7d := int64(6 * 86400)      // ~86% time left -> faster than pace
 	burnFast := Payload{
 		Model: &ModelInfo{
-			ID:          "Gemini 4 Argon (Medium)",
-			DisplayName: "Gemini 4 Argon (Medium)",
+			ID:          "Gemini 4 Argon",
+			DisplayName: "Gemini 4 Argon",
+			Effort:      "max",
 		},
 		ContextWindow: &ContextWindow{
 			TotalInputTokens:  720400,
@@ -226,7 +262,7 @@ func runPreview() {
 				ResetInSeconds:    &fastSec7d,
 			},
 		},
-		CycleMode:     "auto",
+		CycleMode:     "accept-edits",
 		TerminalWidth: 140,
 	}
 
@@ -237,6 +273,7 @@ func runPreview() {
 	narrow.TerminalWidth = 68
 
 	fmt.Printf("%-16s %s\n", "healthy (140):", Render(healthy, RenderOptions{Now: now}))
+	fmt.Printf("%-16s %s\n", "fresh-win (140):", Render(freshWin, RenderOptions{Now: now}))
 	fmt.Printf("%-16s %s\n", "burn-fast (140):", Render(burnFast, RenderOptions{Now: now}))
 	fmt.Printf("%-16s %s\n", "medium (100):", Render(med, RenderOptions{Now: now}))
 	fmt.Printf("%-16s %s\n", "narrow (68):", Render(narrow, RenderOptions{Now: now}))
