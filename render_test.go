@@ -53,19 +53,19 @@ func TestRenderNerdAndASCII(t *testing.T) {
 	}
 
 	rawNerd := Render(base, RenderOptions{Now: now})
-	if !strings.Contains(rawNerd, catppuccinMocha.Green+strings.Repeat("▊", 4)+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+"░") {
-		t.Fatalf("expected 4 green + 1 gray blocks for 5h: %q", rawNerd)
+	if !strings.Contains(rawNerd, catppuccinMocha.Quota5h+strings.Repeat("▮", 4)+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+"▮") {
+		t.Fatalf("expected 4 themed + 1 dim cells for 5h: %q", rawNerd)
 	}
-	if !strings.Contains(rawNerd, catppuccinMocha.Green+strings.Repeat("▊", 6)+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+"░") {
-		t.Fatalf("expected 6 green + 1 gray blocks for 7d: %q", rawNerd)
+	if !strings.Contains(rawNerd, catppuccinMocha.Quota7d+strings.Repeat("▮", 6)+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+"▮") {
+		t.Fatalf("expected 6 themed + 1 dim cells for 7d: %q", rawNerd)
 	}
 
 	gotNerd := stripANSI(rawNerd)
 	for _, want := range []string{
-		"\uf2db Gemini 4 Argon (medium) [plan]",
-		"\uf0e4 14.2% █░░░░░░░ 149k/1.0M",
-		"\uf0e7 ↑88.2k ↓61.1k \uf1c0 ━━━━ 88%",
-		"\U000f0674 5h ▊▊▊▊░ 94%(2h30m) 7d ▊▊▊▊▊▊░ 87%(3d12h)",
+		"\uf2db Gemini 4 Argon · medium [plan]",
+		"\uf0e4 14.2% ▮▮▮▮▮▮▮▮ 149k/1.0M",
+		"\uf0e7 ↑88.2k ↓61.1k · \uf1c0 88%",
+		"\U000f0674 5h ▮▮▮▮▮ 94% · 2h30m 7d ▮▮▮▮▮▮▮ 87% · 3d12h",
 	} {
 		if !strings.Contains(gotNerd, want) {
 			t.Fatalf("nerd output missing %q: %q", want, gotNerd)
@@ -74,10 +74,10 @@ func TestRenderNerdAndASCII(t *testing.T) {
 
 	gotASCII := stripANSI(Render(base, RenderOptions{ASCII: true, Now: now}))
 	for _, want := range []string{
-		"Gemini 4 Argon (medium) [plan]",
+		"Gemini 4 Argon / medium [plan]",
 		"CTX 14.2% [#.......] 149k/1.0M",
-		"TOK in:88.2k out:61.1k cache [####] 88%",
-		"Gemini 5h [####.] 94%(2h30m) 7d [######.] 87%(3d12h)",
+		"TOK in:88.2k out:61.1k / cache 88%",
+		"Gemini 5h [####.] 94% / 2h30m 7d [######.] 87% / 3d12h",
 	} {
 		if !strings.Contains(gotASCII, want) {
 			t.Fatalf("ascii output missing %q: %q", want, gotASCII)
@@ -95,10 +95,10 @@ func TestModelEffortDisplay(t *testing.T) {
 		TerminalWidth: 140,
 	}
 	rawNoSuffix := Render(pNoSuffix, RenderOptions{})
-	if !strings.Contains(rawNoSuffix, catppuccinMocha.EffortHigh+"(high)"+catppuccinMocha.Reset) {
+	if !strings.Contains(rawNoSuffix, catppuccinMocha.EffortHigh+"high"+catppuccinMocha.Reset) {
 		t.Fatalf("expected high effort in catppuccin color: %q", rawNoSuffix)
 	}
-	if got := stripANSI(rawNoSuffix); got != "\uf2db Gemini 4 Neon (high)" {
+	if got := stripANSI(rawNoSuffix); got != "\uf2db Gemini 4 Neon · high" {
 		t.Fatalf("unexpected model with effort: %q", got)
 	}
 
@@ -111,7 +111,7 @@ func TestModelEffortDisplay(t *testing.T) {
 		TerminalWidth: 140,
 	}
 	gotDedup := stripANSI(Render(pDedup, RenderOptions{}))
-	if gotDedup != "\uf2db Gemini 4 Argon (medium)" {
+	if gotDedup != "\uf2db Gemini 4 Argon · medium" {
 		t.Fatalf("expected deduplicated effort suffix: %q", gotDedup)
 	}
 
@@ -163,9 +163,9 @@ func TestRenderWidthTiersAndHideModelCutoffs(t *testing.T) {
 	med.TerminalWidth = 100
 	gotMed := stripANSI(Render(med, RenderOptions{ASCII: true, Now: now}))
 	for _, want := range []string{
-		"Gemini 4 Argon (medium)",
+		"Gemini 4 Argon / medium",
 		"CTX 25% [#....] 262k/1.0M",
-		"TOK 88k/61k cache 50%",
+		"TOK 88k/61k / cache 50%",
 		"Gemini 5h [####.] 80% 7d [####...] 60%",
 	} {
 		if !strings.Contains(gotMed, want) {
@@ -180,9 +180,9 @@ func TestRenderWidthTiersAndHideModelCutoffs(t *testing.T) {
 	narrow.TerminalWidth = 68
 	gotNarrow := stripANSI(Render(narrow, RenderOptions{ASCII: true, Now: now}))
 	for _, want := range []string{
-		"Gemini 4 Argon (medium)",
+		"Gemini 4 Argon / medium",
 		"CTX 25%",
-		"88k/61k c:50%",
+		"88k/61k / c:50%",
 		"Gemini 5h:80% 7d:60%",
 	} {
 		if !strings.Contains(gotNarrow, want) {
@@ -210,7 +210,7 @@ func TestCacheHitRateAndVisual(t *testing.T) {
 		t.Fatalf("expected false for zero total tokens")
 	}
 
-	// 75% wide Nerd: thin bar ━━━─
+	// 75% wide Nerd: direct numeric cache value without progress bar.
 	pWide := Payload{
 		ContextWindow: &ContextWindow{
 			UsedPercentage: 10,
@@ -219,27 +219,14 @@ func TestCacheHitRateAndVisual(t *testing.T) {
 		TerminalWidth: 136,
 	}
 	wideNerd := Render(pWide, RenderOptions{})
-	if !strings.Contains(wideNerd, catppuccinMocha.Green+"━━━") {
-		t.Fatalf("expected green thin cache bar in wide nerd output: %q", wideNerd)
+	if !strings.Contains(wideNerd, catppuccinMocha.CacheText+"75%") {
+		t.Fatalf("expected themed numeric cache value in wide nerd output: %q", wideNerd)
 	}
-	if !strings.Contains(stripANSI(wideNerd), "\uf1c0 ━━━─ 75%") {
-		t.Fatalf("expected wide nerd cache format: %q", stripANSI(wideNerd))
-	}
-
-	// 88% medium Nerd: vertical meter ▇
-	pMed88 := Payload{
-		ContextWindow: &ContextWindow{
-			UsedPercentage: 10,
-			CurrentUsage:   &CurrentUsage{InputTokens: 1200, CacheReadInputTokens: 8800},
-		},
-		TerminalWidth: 100,
-	}
-	medNerd88 := stripANSI(Render(pMed88, RenderOptions{}))
-	if !strings.Contains(medNerd88, "\uf1c0 ▇ 88%") {
-		t.Fatalf("expected medium nerd cache meter ▇ 88%%: %q", medNerd88)
+	if !strings.Contains(stripANSI(wideNerd), "\uf1c0 75%") {
+		t.Fatalf("expected wide nerd numeric cache format: %q", stripANSI(wideNerd))
 	}
 
-	// 45% medium Nerd: yellow vertical meter ▄
+	// 45% medium Nerd: yellow numeric value.
 	pMed45 := Payload{
 		ContextWindow: &ContextWindow{
 			UsedPercentage: 10,
@@ -248,24 +235,11 @@ func TestCacheHitRateAndVisual(t *testing.T) {
 		TerminalWidth: 100,
 	}
 	rawMed45 := Render(pMed45, RenderOptions{})
-	if !strings.Contains(rawMed45, catppuccinMocha.Yellow+"▄") {
-		t.Fatalf("expected yellow medium cache meter ▄: %q", rawMed45)
+	if !strings.Contains(rawMed45, catppuccinMocha.Yellow+"45%") {
+		t.Fatalf("expected yellow 45%% cache value: %q", rawMed45)
 	}
 
-	// 0% medium Nerd: red vertical meter ▁
-	pMed0 := Payload{
-		ContextWindow: &ContextWindow{
-			UsedPercentage: 10,
-			CurrentUsage:   &CurrentUsage{InputTokens: 5000, CacheReadInputTokens: 0},
-		},
-		TerminalWidth: 100,
-	}
-	rawMed0 := Render(pMed0, RenderOptions{})
-	if !strings.Contains(rawMed0, catppuccinMocha.Red+"▁") {
-		t.Fatalf("expected red 0%% cache meter ▁: %q", rawMed0)
-	}
-
-	// 10% wide ASCII & narrow ASCII
+	// 10% wide ASCII & narrow ASCII.
 	pLow := Payload{
 		ContextWindow: &ContextWindow{
 			UsedPercentage: 10,
@@ -277,8 +251,8 @@ func TestCacheHitRateAndVisual(t *testing.T) {
 	if !strings.Contains(rawLowASCII, ansi16Palette.Red+"10%") {
 		t.Fatalf("expected ansi16 red 10%% in ASCII mode: %q", rawLowASCII)
 	}
-	if !strings.Contains(stripANSI(rawLowASCII), "cache [....] 10%") {
-		t.Fatalf("expected ASCII wide cache bar: %q", stripANSI(rawLowASCII))
+	if !strings.Contains(stripANSI(rawLowASCII), "cache 10%") {
+		t.Fatalf("expected ASCII wide numeric cache: %q", stripANSI(rawLowASCII))
 	}
 
 	pLowNarrow := pLow
@@ -308,38 +282,38 @@ func TestSegmentedQuotaBar(t *testing.T) {
 	}
 
 	// 5h (5 blocks): 100%, 98%, 40%, 0%
-	q5h100 := renderQuotaBar(100, 5, catppuccinMocha.Green, nerdStyle, catppuccinMocha)
-	if q5h100 != catppuccinMocha.Green+strings.Repeat("▊", 5)+catppuccinMocha.Reset {
+	q5h100 := renderQuotaBar(100, 5, catppuccinMocha.Quota5h, nerdStyle, catppuccinMocha)
+	if q5h100 != catppuccinMocha.Quota5h+strings.Repeat("▮", 5)+catppuccinMocha.Reset {
 		t.Fatalf("unexpected 5h 100%% bar: %q", q5h100)
 	}
-	q5h98 := renderQuotaBar(98, 5, catppuccinMocha.Green, nerdStyle, catppuccinMocha)
-	if q5h98 != catppuccinMocha.Green+strings.Repeat("▊", 4)+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+"░"+catppuccinMocha.Reset {
+	q5h98 := renderQuotaBar(98, 5, catppuccinMocha.Quota5h, nerdStyle, catppuccinMocha)
+	if q5h98 != catppuccinMocha.Quota5h+strings.Repeat("▮", 4)+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+"▮"+catppuccinMocha.Reset {
 		t.Fatalf("unexpected 5h 98%% bar: %q", q5h98)
 	}
 	q5h40 := renderQuotaBar(40, 5, catppuccinMocha.Yellow, nerdStyle, catppuccinMocha)
-	if q5h40 != catppuccinMocha.Yellow+strings.Repeat("▊", 2)+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+strings.Repeat("░", 3)+catppuccinMocha.Reset {
+	if q5h40 != catppuccinMocha.Yellow+strings.Repeat("▮", 2)+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+strings.Repeat("▮", 3)+catppuccinMocha.Reset {
 		t.Fatalf("unexpected 5h 40%% bar: %q", q5h40)
 	}
 	q5h0 := renderQuotaBar(0, 5, catppuccinMocha.Red, nerdStyle, catppuccinMocha)
-	if q5h0 != catppuccinMocha.TrackEmpty+strings.Repeat("░", 5)+catppuccinMocha.Reset {
+	if q5h0 != catppuccinMocha.TrackEmpty+strings.Repeat("▮", 5)+catppuccinMocha.Reset {
 		t.Fatalf("unexpected 5h 0%% bar: %q", q5h0)
 	}
 
 	// 7d (7 blocks): 100%, 97%, 12%, 0%
-	q7d100 := renderQuotaBar(100, 7, catppuccinMocha.Green, nerdStyle, catppuccinMocha)
-	if q7d100 != catppuccinMocha.Green+strings.Repeat("▊", 7)+catppuccinMocha.Reset {
+	q7d100 := renderQuotaBar(100, 7, catppuccinMocha.Quota7d, nerdStyle, catppuccinMocha)
+	if q7d100 != catppuccinMocha.Quota7d+strings.Repeat("▮", 7)+catppuccinMocha.Reset {
 		t.Fatalf("unexpected 7d 100%% bar: %q", q7d100)
 	}
-	q7d97 := renderQuotaBar(97, 7, catppuccinMocha.Green, nerdStyle, catppuccinMocha)
-	if q7d97 != catppuccinMocha.Green+strings.Repeat("▊", 6)+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+"░"+catppuccinMocha.Reset {
+	q7d97 := renderQuotaBar(97, 7, catppuccinMocha.Quota7d, nerdStyle, catppuccinMocha)
+	if q7d97 != catppuccinMocha.Quota7d+strings.Repeat("▮", 6)+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+"▮"+catppuccinMocha.Reset {
 		t.Fatalf("unexpected 7d 97%% bar: %q", q7d97)
 	}
 	q7d12 := renderQuotaBar(12, 7, catppuccinMocha.Red, nerdStyle, catppuccinMocha)
-	if q7d12 != catppuccinMocha.Red+"▊"+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+strings.Repeat("░", 6)+catppuccinMocha.Reset {
+	if q7d12 != catppuccinMocha.Red+"▮"+catppuccinMocha.Reset+catppuccinMocha.TrackEmpty+strings.Repeat("▮", 6)+catppuccinMocha.Reset {
 		t.Fatalf("unexpected 7d 12%% bar: %q", q7d12)
 	}
 	q7d0 := renderQuotaBar(0, 7, catppuccinMocha.Red, nerdStyle, catppuccinMocha)
-	if q7d0 != catppuccinMocha.TrackEmpty+strings.Repeat("░", 7)+catppuccinMocha.Reset {
+	if q7d0 != catppuccinMocha.TrackEmpty+strings.Repeat("▮", 7)+catppuccinMocha.Reset {
 		t.Fatalf("unexpected 7d 0%% bar: %q", q7d0)
 	}
 
@@ -355,18 +329,18 @@ func TestSegmentedQuotaBar(t *testing.T) {
 }
 
 func TestContextAndQuotaColors(t *testing.T) {
-	if c := contextColor(14, catppuccinMocha); c != catppuccinMocha.Green {
-		t.Fatalf("expected green for 14%% context, got %q", c)
+	if c := contextColor(14, catppuccinMocha); c != catppuccinMocha.ContextText {
+		t.Fatalf("expected themed context color for 14%% context, got %q", c)
 	}
-	if c := contextColor(60, catppuccinMocha); c != catppuccinMocha.Yellow {
-		t.Fatalf("expected yellow for 60%% context, got %q", c)
+	if c := contextColor(70, catppuccinMocha); c != catppuccinMocha.Yellow {
+		t.Fatalf("expected yellow for 70%% context, got %q", c)
 	}
-	if c := contextColor(85, catppuccinMocha); c != catppuccinMocha.Red {
-		t.Fatalf("expected red for 85%% context, got %q", c)
+	if c := contextColor(90, catppuccinMocha); c != catppuccinMocha.Red {
+		t.Fatalf("expected red for 90%% context, got %q", c)
 	}
 
-	if c := quotaColor(80, ansi16Palette); c != ansi16Palette.Green {
-		t.Fatalf("expected green for 80%% quota, got %q", c)
+	if c := quotaColor(80, ansi16Palette); c != ansi16Palette.Quota5h {
+		t.Fatalf("expected themed quota color for 80%% quota, got %q", c)
 	}
 	if c := quotaColor(50, ansi16Palette); c != ansi16Palette.Yellow {
 		t.Fatalf("expected yellow for 50%% quota, got %q", c)
@@ -385,14 +359,14 @@ func TestContextAndQuotaColors(t *testing.T) {
 	}
 
 	nerdRendered := Render(p, RenderOptions{Now: time.Now()})
-	if !strings.Contains(nerdRendered, catppuccinMocha.Red+"███████"+catppuccinMocha.Reset) {
-		t.Fatalf("expected catppuccin red context bar: %q", nerdRendered)
+	if !strings.Contains(nerdRendered, catppuccinMocha.Red+"▮▮▮▮▮▮▮"+catppuccinMocha.Reset) {
+		t.Fatalf("expected catppuccin red context cells bar: %q", nerdRendered)
 	}
-	if !strings.Contains(nerdRendered, catppuccinMocha.Yellow+"▊▊"+catppuccinMocha.Reset) {
-		t.Fatalf("expected catppuccin yellow 5h quota bar: %q", nerdRendered)
+	if !strings.Contains(nerdRendered, catppuccinMocha.Yellow+"▮▮"+catppuccinMocha.Reset) {
+		t.Fatalf("expected catppuccin yellow 5h quota cells bar: %q", nerdRendered)
 	}
-	if !strings.Contains(nerdRendered, catppuccinMocha.Red+"▊"+catppuccinMocha.Reset) {
-		t.Fatalf("expected catppuccin red 7d quota bar: %q", nerdRendered)
+	if !strings.Contains(nerdRendered, catppuccinMocha.Red+"▮"+catppuccinMocha.Reset) {
+		t.Fatalf("expected catppuccin red 7d quota cells bar: %q", nerdRendered)
 	}
 
 	asciiRendered := Render(p, RenderOptions{ASCII: true, Now: time.Now()})
@@ -723,7 +697,7 @@ func TestSessionCacheAccumulation(t *testing.T) {
 		TerminalWidth: 136,
 	}
 	gotRendered := stripANSI(Render(renderPayload, RenderOptions{CacheHitPct: floatPtr(70)}))
-	if !strings.Contains(gotRendered, "\uf1c0 ━━━─ 70%") {
+	if !strings.Contains(gotRendered, "\uf1c0 70%") {
 		t.Fatalf("expected Render CacheHitPct override 70%%, got %q", gotRendered)
 	}
 }
